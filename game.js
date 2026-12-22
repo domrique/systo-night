@@ -21,16 +21,18 @@ function message(text,duration=2500){
 }
 function award(i){
  let fresh=!(collected>>i&1)
+ story.coins+=2;saveStory()
  collected|=1<<i;refresh()
  try{localStorage.setItem('systo-sparks',collected)}catch{}
  if(fresh&&collected===63)message('Шесть искр! Над озером взлетели фонарики. Фестиваль продолжается ✦',6500)
- else message(fresh?'✦ Искра · '+places[i][0]:'Снова в кругу · '+places[i][0])
+ else message((fresh?'✦ Искра · ':'Снова в кругу · ')+places[i][0]+' · +2 жетона')
  chime()
 }
 function openPanel(title,html){
  keys.clear();release();target=null
  article.innerHTML=`<h2>${title}</h2>${html}`
  if(!panel.open)panel.showModal()
+ panel.scrollTop=0
 }
 function choice(label,fn){
  let b=document.createElement('button');b.innerHTML=label;b.onclick=fn;article.append(b);return b
@@ -42,7 +44,8 @@ panel.onclick=e=>{
 }
 panel.onclose=()=>{leaveStory();player.mode='idle';keys.clear()}
 function showMap(){
- openPanel('Вокруг озера','<p>Выбери точку, чтобы дойти до неё по берегу. Собери шесть искр и зажги фонарики над водой.</p>')
+ openPanel('Вокруг озера',`<p>Выбери место на тропе · <b>◉ ${story.coins}</b> · Угощения: ${story.bag.reduce((a,b)=>a+b,0)}</p>`)
+ venueLinks()
  places.forEach(([name,genre],i)=>{
   let d=round(diff(pos(i),player.x))
   choice(`<div>${collected>>i&1?'✦':'◇'}　${name}<small>${i%2?genre+' · '+['Чай на огне','Лесное эхо','Звёздная нить'][(i-1)/2]:genre}</small></div><span>${abs(d)<8?'Здесь':(d<0?'← ':'→ ')+round(abs(d)/4)+' м'}</span>`,()=>{
@@ -57,6 +60,7 @@ $('#help').onclick=()=>{
  openPanel('Ночь у озера',`<p>Иди по берегу с помощью <b>WASD</b>, стрелок или джойстика. Можно просто коснуться тропы. На карте <b>M</b> выбери цель для прогулки.</p>
  <p>На сцене начни танец и нажимай <b>Е</b> или кнопку, когда ромб в центре шкалы. В лагерях завари чай, сыграй с Яном и сплети созвездие. За каждое место получишь искру.</p>
  <p>Ищи <b>!</b> на тропе. Знакомые и их просьбы записаны под картой. Подарки из лагерей пригодятся у Лёвы.</p>
+ <p>В маркете есть еда и головные уборы. Жетоны дают за танцы, игры у костров и барабанный круг. Вкладка <b>Радиостанции (R)</b> позволяет взять любимый эфир с собой.</p>
  <p>Кнопка ▶ включает эфир Hirschmilch. Если связь пропадёт, заиграет местный синтезатор. Громкость меняется с расстоянием.</p>`)
  choice('Открыть карту',showMap)
 }
@@ -114,8 +118,9 @@ function sequence(){
 }
 function chime(){if(enabled)for(let i=0;i<4;i++)tone(ac.currentTime+.02+i*.1,440*1.5**i,440*1.5**i,.6,.09,'sine',master)}
 function display(){
- $('#track').textContent=story.jam?'Полевой микс':places[station][0]
- $('#genre').textContent=story.jam?`Лёва · ${story.bpm||114} BPM`:places[station][1]+' · '+(enabled?(live?'Hirschmilch':'Синтезатор'):'Hirschmilch')
+ let channel=channels[story.channel]
+ $('#track').textContent=story.jam?'Полевой микс':channel?channel[0]:places[station][0]
+ $('#genre').textContent=story.jam?`Лёва · ${story.bpm||114} BPM`:(channel?channel[1]:places[station][1])+' · '+(synthetic||enabled&&!live?'Синтезатор':channel?.[3]?'Radio Paradise':'Hirschmilch')
  btn.classList.toggle('playing',enabled)
  btn.title=enabled?'Пауза':'Включить музыку'
  $('#waves').setAttribute('d',enabled&&volume?'M16 9q3 3 0 6m3-9q6 6 0 12':'M16 9l6 6m0-6l-6 6')
@@ -126,7 +131,7 @@ function tune(){
  radio.pause()
  if(synthetic||story.jam){radio.removeAttribute('src');radio.load()}
  else{
-  radio.src='https://hirschmilch.de:7501/'+places[station][2]+'.mp3'
+  radio.src=radioURL()
   radio.play().catch(()=>{})
  }
 }
@@ -143,18 +148,19 @@ $('#sound').onclick=()=>{
  $('input').oninput=e=>{volume=e.target.value/100;start();if(ac)master.gain.value=volume;display()}
  choice(enabled?'Выключить звук':'Включить звук',()=>{toggle();panel.close()})
  if(story.jam)choice('Вернуться к сценам',()=>{story.jam=false;saveStory();tune();panel.close()})
- choice(synthetic?'Подключить Hirschmilch':'Только синтезатор',()=>{synthetic=!synthetic;if(enabled)tune();else{paused=false;start()}panel.close()})
+ choice('Радиостанции',()=>radioMenu(false))
+ choice(synthetic?'Подключить радио':'Только синтезатор',()=>{synthetic=!synthetic;if(enabled)tune();else{paused=false;start()}panel.close()})
 }
 function mix(){
  let i=[0,2,4].sort((a,b)=>abs(diff(player.x,pos(a)))-abs(diff(player.x,pos(b))))[0]
- if(i!==station){station=i;tune()}
+ if(i!==station){station=i;if(story.channel<0)tune()}
  if(!enabled)return
  let dist=abs(diff(player.x,pos(i)))
  let sitting=player.mode==='sit'
  let campDist=min(...[1,3,5].map(i=>abs(diff(player.x,pos(i)))))
  fire.gain.setTargetAtTime(sitting?.35+heat*.005:.45*max(0,1-campDist/78),ac.currentTime,.17)
- let direct=studio||dream||(story.jam&&!panel.open)
- bus.gain.setTargetAtTime(direct ? 0 : sitting ? .08 : .075+.88*max(0,1-dist/226)**1.45,ac.currentTime,.16)
+ let direct=studio||dream||drums||(story.jam&&!panel.open)
+ bus.gain.setTargetAtTime(direct ? 0 : story.channel>=0 ? sitting?.43:.77 : sitting ? .08 : .075+.88*max(0,1-dist/226)**1.45,ac.currentTime,.16)
  local.gain.setTargetAtTime(live?0:1,ac.currentTime,.08)
  if(live){analyser.getByteFrequencyData(bins);energy=bins[2]/255}
  else energy=.5+.5*cos(tm*tempos[i/2]*tau/60)
@@ -170,6 +176,7 @@ function rhythm(){
 }
 function act(){
  if(panel.open)return
+ if(venue>=0){start();openVenue(venue);return}
  if(visitor>=0){start();meet(visitor);return}
  if(near<0)return
  target=null;start()
@@ -191,7 +198,13 @@ $('#camera').onclick=snapshot
 function promptAction(){
  near=places.findIndex((_,i)=>abs(diff(player.x,pos(i)))<(i%2?54:84))
  visitor=trail.findIndex(p=>abs(diff(player.x,p.x))<27)
+ venue=sites.findIndex(p=>abs(diff(player.x,p.x))<34)
  $('#camera').hidden=!story.camera||near<0||near%2!==0||!!dancing
+ if(venue>=0){
+  action.hidden=false
+  if(action.textContent!==sites[venue].label)action.textContent=sites[venue].label
+  return
+ }
  if(visitor>=0&&!dancing){
   action.hidden=false
   let text=trail[visitor].title
@@ -210,11 +223,18 @@ function promptAction(){
  }
 }
 onkeydown=e=>{
+ if(boat&&['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code)){
+  e.preventDefault();row(['ArrowLeft','KeyA'].includes(e.code)?-1:1);return
+ }
+ if(drums&&!e.repeat&&['KeyA','KeyS','KeyD','KeyF'].includes(e.code)){
+  e.preventDefault();hitDrum(['KeyA','KeyS','KeyD','KeyF'].indexOf(e.code));return
+ }
  if(panel.open)return
  if(['Space','Enter'].includes(e.code))e.preventDefault()
  keys.add(e.code)
  if(e.repeat)return
  if(e.code==='KeyM')showMap()
+ if(e.code==='KeyR')radioMenu(false)
  if(e.code==='KeyP'&&!$('#camera').hidden)snapshot()
  if(['KeyE','Space','Enter'].includes(e.code))act()
  if(e.code==='Escape'){dancing=null;target=null}
@@ -240,7 +260,7 @@ function release(){drag=null;$('#stick i').style.transform=''}
 canvas.onpointerup=e=>{
  if(drag&&!drag.moved){
   let x=cam+e.clientX*W/innerWidth-W/2,y=e.clientY*H/innerHeight-Y
-  let who=trail.find(p=>abs(diff(x,p.x))<20&&abs(y-217)<33)
+  let who=trail.find(p=>abs(diff(x,p.x))<20&&abs(y-217)<33)||sites.find(p=>abs(diff(x,p.x))<38&&abs(y-190)<54)
   target=who?{x:player.x+diff(who.x,player.x),y:259}:{x,y:max(230,min(275,y))}
  }
  release()
@@ -277,6 +297,6 @@ function frame(t){
   $('#time').textContent=[floor(minutes/60),minutes%60].map(x=>String(x).padStart(2,'0')).join(':')
  }
  if(!panel.open)move(dt)
- updateStory(dt);mix();draw(player,collected===63);promptAction();requestAnimationFrame(frame)
+ updateStory(dt);updateVenue(dt);mix();draw(player,collected===63);promptAction();requestAnimationFrame(frame)
 }
 onresize=resize;resize();display();refresh();requestAnimationFrame(frame)

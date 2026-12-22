@@ -75,11 +75,11 @@ function resize(){
    grass(x,y,pick(['#102542','#16405a','#116062','#32255a','#0d1330']),rand()*7)
   }
   for(let x=0;x<1440;x+=480){
-   for(let [a,h] of [[-245,135],[-225,212],[-200,106],[83,83],[102,131],[206,152],[226,192],[261,115]]){
+   for(let [a,h] of [[-189,106],[83,83],[102,131],[202,152]]){
     let pos=(x+a+1440)%1440
     pine(pos,211,h,'#101537','#193360');pine(pos+9,216,h*.85,'#0c102c','#17204b')
    }
-   for(let xx of [x+223,x+258]){
+   for(let xx of x===960?[]:[x+210,x+281]){
     pine(xx,221,245,'#080c24','#152146')
     for(let i=0;i<85;i++)grass(xx+rand()*74-37,222+rand()*9,'#0c2536',rand()*13)
    }
@@ -215,6 +215,7 @@ function speaker(x,y,col){
 }
 function stage(x,id){
  seed=113+id
+ if(id!==0){altStage(x,id);return}
  let [a,b,d]=[[rose,mint,'#9f5cff'],['#50f6ff','#ffdb52','#299aba'],['#ff833d','#ffc6d5','#e44388']][id]
  let y=148
  glow(x,y,117,d,.53)
@@ -300,6 +301,18 @@ function hero(x,y,dir,mode){
   if(dance)line(s*5,b+16,s*12,b+6,'#ff952f',4)
  }
  sprite.forEach((row,i)=>[...row].forEach((k,j)=>{if(colors[k])box(round(j*1.4)-11,b+round(i*1.4),round((j+1)*1.4)-round(j*1.4),round((i+1)*1.4)-round(i*1.4),colors[k])}))
+ if(story.hat===1)for(let i=-2;i<=2;i++){
+  let y=b+4+abs(i)
+  oval(i*4,y,2,2,i%2?rose:mint);box(i*4,y,1,1,gold)
+ }
+ if(story.hat===2)for(let s of [-1,1]){
+  poly('#f2632b',s*10,b-7,s*9,b+7,s*2,b+2)
+  poly('#782733',s*9,b-4,s*8,b+3,s*5,b+1)
+ }
+ if(story.hat===3){
+  box(-8,b,17,4,gold)
+  for(let s of [-1,0,1]){poly(gold,s*6-3,b+1,s*6,b-6,s*6+3,b+1);stars(s*6,b-5,'#fff')}
+ }
  if(!sit){
   let v=b-10+round(sin(tm*4)*2)
   for(let j=0;j<5;j++)box(j-5,v+j,11-2*j,1,mint)
@@ -472,7 +485,9 @@ function fireScene(){
    for(let i=0;i<480;i++)box(rand()*480-240,rand()*135-47,rand()*9,1,pick(['#7d445852','#0d0b2559','#bb69532a']))
    for(let a of [-1,1]){
     for(let k=0;k<4;k++)pine((103+k*23)*a,-44,149+rand()*55,'#0b1029','#1c2451')
-    tent(a*85,-41,[['#379693','#ed7031'],['#962c84','#446bb4'],['#944860','#51a674']][j][a>0?1:0],39)
+    if(!j)tent(a*85,-41,a>0?'#ed7031':'#379693',39)
+    else if(j===1)lotus(a*86,-47,32,a<0?rose:mint)
+    else lodge(a*84,-44,41)
     box(a*102,-129,3,90,'#22172a')
     cable(a<0?-102:0,a<0?-125:-97,a<0?0:102,a<0?-97:-125,14)
     for(let k=0;k<90;k++)grass(a*(79+rand()*64),rand()*106-42,pick(['#152841','#162139','#21515b']),rand()*14)
@@ -491,7 +506,16 @@ function fireScene(){
  guest(-17,-34,5,.75,1,true)
  guest(-53,-6,j,1.26,1,true)
  if(story.friend||!j)fox(62,-6,.95,-1,false)
- blaze(.63+heat*.009+flare*.86)
+ for(let [i,t] of logs.entries()){
+  let f=min(1,(tm-t)*3),x=(1-f)*47,y=(1-f)*-25
+  line(x-17,y-3+i*3,x+16,y+3-i*2,'#733620',6);oval(x+16,y+4-i*2,3,3,'#ef9756')
+ }
+ blaze(.43+heat*.012+flare*.7)
+ if(treat){
+  let f=min(1,(tm-treat.time)*1.25)
+  platter(42-83*f,10-24*sin(f*PI),treat.k)
+ }
+ if(story.shared===7)for(let k=0;k<5;k++)heart(-63+k*31,-62+sin(tm*2+k)*5)
  if(j===0){
   for(let a of [-1,1])line(a*28,4,-a*5,-60,'#3c1d27',3)
   line(0,-54,0,-39,ink,2)
@@ -558,10 +582,12 @@ function lakeStage(){
  box(0,base,W,H-base,grad(base,H,'#056e9655','#080520'))
 }
 function draw(player,won){
+ if(inside>=0){venueScene();return}
  if(dream){lakeStage();return}
  if(fireId>=0){fireScene();return}
  c.save();c.translate(0,Y)
  landscape()
+ region()
  if(story.album)for(let i=0;i<8;i++){
   let p=(tm*.41+i*.32)%1,x=(W*(i*.21%1))-p*103,y=p*131-Y
   line(x,y,x+18,y-14,'#ffcbeb88');stars(x,y,gold)
@@ -577,6 +603,7 @@ function draw(player,won){
   cable(x+96,86,x+242,23,35)
   if(x>-30&&x<W+236)stage(x-112,id)
   if(x>-255&&x<W-47)camp(x+153,id)
+  if(x>-310&&x<W-180)landmark(x+248,id)
  }
  pathLife(origin)
  hero(origin+player.x,player.y,player.dir,player.mode)

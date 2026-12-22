@@ -1,10 +1,10 @@
 // The journal is separate from the original six sparks, so returning players keep their progress.
 const trail=[
  {x:46,title:'Позвать лиса',name:'Лис Искрик'},
- {x:526,title:'Поговорить с Полей',name:'Поля · фотограф'},
+ {x:526,title:'Поговорить с Глюком',name:'Глюк · фотограф'},
  {x:1006,title:'Зайти к Лёве',name:'Лёва · битмейкер'}
 ]
-const story={fox:false,bells:0,friend:false,camera:false,photos:{},album:false,gifts:0,pattern:[17,68,170,0,0,0],jam:false}
+const story={fox:false,bells:0,friend:false,camera:false,photos:{},album:false,gifts:0,pattern:[17,68,170,0,0,0],jam:false,coins:8,bag:[1,0,0],shared:0,hats:0,hat:0,channel:-1}
 try{Object.assign(story,JSON.parse(localStorage.getItem('systo-journal')))}catch{}
 function saveStory(){
  try{localStorage.setItem('systo-journal',JSON.stringify(story))}
@@ -15,6 +15,7 @@ const totalBits=n=>n.toString(2).split('1').length-1
 let visitor=-1,fireId=-1,heat=50,brew=null,echo=null,weave=null,studio=null,flare=0,fireText='',fireUntil=0
 let dream=null
 function leaveStory(){
+ leaveVenue()
  if(studio){saveStory();tune()}
  fireId=-1;brew=echo=weave=studio=dream=null
  panel.className='';fireText='';flare=0
@@ -40,7 +41,7 @@ function journal(){
    panel.close();target={x:player.x+d,y:259};dancing=null;start()
   }).className='row'
  })
- if(story.fox&&story.bells!==7)choice('Искать бубенцы в ельнике',()=>{
+ if(story.fox&&story.bells!==7)choice('Искать бубенцы на тропе',()=>{
   let d=[0,1,2].filter(j=>!(story.bells>>j&1)).map(j=>diff(248+480*j,player.x)).sort((a,b)=>abs(a)-abs(b))[0]
   panel.close();target={x:player.x+d,y:255};dancing=null;start()
  })
@@ -56,13 +57,13 @@ function meet(i){
    openPanel(name,'<p>На ошейнике снова три бубенца. Лис крутится на месте, чихает и пристраивается рядом.</p>')
    choice('Пойдём искать приключения',()=>{story.friend=true;saveStory();panel.close();chime()})
   }else{
-   openPanel(name,`<p>${story.fox?'Искрик навострил уши. В ельниках ещё слышен звон.':'Из-под палатки выползает рыжий нос. Лис кладёт тебе на колени ошейник. На нём три пустых петельки.'}</p>
-   <b>Найди три бубенца · ${totalBits(story.bells)}/3</b><p>После каждого лагеря, если идти вправо, будет тёмный ельник. Ищи золотые огоньки на тропе.</p>`)
+   openPanel(name,`<p>${story.fox?'Искрик навострил уши. На тропе ещё слышен звон.':'Из-под палатки выползает рыжий нос. Лис кладёт тебе на колени ошейник. На нём три пустых петельки.'}</p>
+   <b>Найди три бубенца · ${totalBits(story.bells)}/3</b><p>Ищи золотые огоньки у маркета, барабанного круга и причала.</p>`)
    choice('Пойти на звон',()=>{story.fox=true;saveStory();panel.close();soundNote(3)})
   }
  }else if(i===1){
   let n=Object.keys(story.photos).length
-  openPanel(name,`<p>${n===3?'Вон на этой даже бас видно! Забирай отпечатки. Теперь над сценами будет метеорный дождь.':story.camera?'Подойди к каждой сцене и нажми на фотоаппарат. Поймай момент, когда лучи расходятся веером.':'Я ухитрилась отснять целую плёнку с крышкой на объективе. А к утру нужны три кадра для афиши. Одолжить тебе мой фотик?'}</p>`)
+  openPanel(name,`<p>${n===3?'Вон на этой даже бас видно! Забирай отпечатки. Теперь над сценами будет метеорный дождь.':story.camera?'Подойди к каждой сцене и нажми на фотоаппарат. Поймай момент, когда лучи расходятся веером.':'Я Глюк. Отснял целую плёнку с крышкой на объективе. А к утру нужны три кадра для афиши. Одолжить тебе мой фотик?'}</p>`)
   if(n===3&&!story.album){story.album=true;saveStory();chime()}
   if(story.camera){
    article.insertAdjacentHTML('beforeend',`<div class="film">${[0,2,4].map(j=>`<div>${story.photos[j]?`<a href="${story.photos[j]}" download="systo-${j}.jpg"><img src="${story.photos[j]}" alt="Скачать фото"></a>`:'◇'}<small>${places[j][0]}</small></div>`).join('')}</div>`)
@@ -72,7 +73,7 @@ function meet(i){
  }else{
   openPanel(name,`<p>Все тащат сюда синтезаторы. А я записываю, как стучат кружки и звенят браслеты. Сыграем вместе?</p><b>Звуки из лагерей · ${totalBits(story.gifts)}/3</b><p>${giftNames.map((g,j)=>(story.gifts>>j&1?'✦ ':'◇ ')+g).join('　')}</p>`)
   choice('Собрать трек',openStudio)
-  choice('Где взять звуки?',()=>{panel.close();showMap()})
+  choice('Где взять звуки?',showMap)
  }
 }
 function snapshot(){
@@ -82,7 +83,7 @@ function snapshot(){
  story.photos[near]=img.toDataURL('image/jpeg',.87);saveStory()
  canvas.animate([{filter:'brightness(4)'},{filter:'none'}],{duration:360})
  let n=Object.keys(story.photos).length
- message(n===3?'Три кадра! Покажи их Поле':`Снимок · ${places[near][0]} · ${n}/3`);soundNote(4)
+ message(n===3?'Три кадра! Покажи их Глюку':`Снимок · ${places[near][0]} · ${n}/3`);soundNote(4)
 }
 function openStudio(){
  studio={column:0,next:0,bpm:story.bpm||114}
@@ -154,6 +155,7 @@ function updateStory(dt){
   playBeat(jamCol);jamNext=tm+30/(story.bpm||114);jamCol=(jamCol+1)%8
  }
  if(fireId<0)return
+ if(!brew)heat=max(18,heat-dt*1.7)
  flare=max(0,flare-dt*1.5)
  if(brew){
   heat=max(5,heat-dt*7)
@@ -173,7 +175,8 @@ function updateStory(dt){
 }
 function say(text){fireText=text;fireUntil=tm+2.6;flare=1}
 function enterFire(i){
- fireId=i;heat=50;panel.className='camp'
+ if(fireId!==i)heat=43
+ fireId=i;panel.className='camp'
  let j=(i-1)/2
  let line=[
   'Из-за баса не слышно, когда свистит чайник. Я уже спалила один. Подежуришь у огня?',
@@ -182,8 +185,10 @@ function enterFire(i){
  ][j]
  openPanel(places[i][1]+' · '+places[i][0],`<p>${story.gifts>>j&1?['С твоего чая теперь начинается каждая смена. Ещё по кружке?','Вернулся! В этот раз сыграю что-нибудь другое.','Твой узор уже носят на танцполе. Попробуем ещё один?'][j]:line}</p>`)
  choice(['Заварить чай','Сыграть вдвоём','Сплести созвездие'][j],[tea,echoGame,loom][j])
+ choice('Подкинуть дров',addWood)
+ choice('Угостить',shareFood)
  choice('Поговорить',()=>talk(j))
- choice('Подкинуть шишку',()=>{say(['Ого!','Вот это бас!','Загадывай!'][j]);soundNote(j);heat=heat>=90?40:heat+24})
+ choice('Радио',()=>radioMenu(true))
  if(story.gifts===7)choice('✦ Под воду',underwater)
 }
 function talk(j){

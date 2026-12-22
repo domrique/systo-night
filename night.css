@@ -98,3 +98,20 @@ h3{font-size:16px;margin:20px 0 5px;color:#ffdc96}
 dialog.underwater{margin:auto auto var(--bottom);padding:14px 18px 0;width:min(390px,95vw);border-color:#71eacc88}
 .underwater h2{color:var(--mint)}
 @media(max-height:480px){dialog.underwater{bottom:-5px;max-height:30dvh}.underwater h2{display:none}.underwater .pads{margin:0 38px 10px 0}.underwater .pads button{padding:8px 0}}
+.row.special{background:#283049;border-color:#7fffd645}
+.row.selected{border-color:var(--mint)}
+article button:disabled{opacity:.46;cursor:default}
+.shop{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+.camp .shop button{margin:0;padding:10px 2px;color:#ffe7c0;font-size:14px}
+.shop span{display:block;font-size:13px;color:var(--mint);margin-top:6px}
+#beats{display:flex;gap:3px;margin:12px 0}
+#beats i{background:#493253;border-radius:3px;height:10px;flex:1}
+#beats i:nth-child(4n+1){background:#8964a2}
+#beats i.current{background:#ffe385;box-shadow:0 0 10px #ffb66e}
+#beats i.recorded{background:var(--mint)}
+.venue .pads button{touch-action:none;padding:14px 0;font-size:14px}
+.venue .pads button:active{background:var(--note);color:#111630}
+.venue .pads{margin-bottom:5px}
+@media(max-width:425px){.clock{display:none}.camp article button{margin-right:4px}}
+@media(max-width:336px){.brand{font-size:15px}nav button{width:33px}}
+@media(max-height:540px){.venue .pads button{padding:7px 0}.camp.venue{padding:10px}.camp.venue h2{margin-bottom:6px}.venue .pads small{display:none}}
