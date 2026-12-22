@@ -1,0 +1,246 @@
+const places=[
+ ['Третий глаз','Psytrance','psytrance'],
+ ['Лисья поляна','Мира','Пока все танцевали, я заварила иван-чай. Слышишь, как бас отдаётся в кружке? Подкинь что-нибудь в чайник.','Мяту','Лесную смородину','Пахнет целым лесом! Держи кружку.'],
+ ['Лунная вода','Psychill','chillout'],
+ ['Мшистый берег','Ян','В этом месте озеро возвращает каждый звук дважды. Давай проверим. Что крикнем с берега?','Ау-у-у!','С добрым утром!','Слышишь? Второй раз ответили ребята с той стороны!'],
+ ['Солярис','Progressive','progressive'],
+ ['Кедровый круг','Ася','Мы вяжем браслеты на память об этой ночи. Выбирай, какую нить вплести в свой.','Цвета костра','Цвета неба','Загадай желание, пока я завязываю узел.']
+]
+const pos=i=>floor(i/2)*480+(i%2?153:-112)
+const diff=(a,b)=>((a-b+2160)%1440+1440)%1440-720
+const player={x:0,y:259,dir:-1,mode:'idle'}
+const panel=$('#panel'),article=$('article'),action=$('#action'),btn=$('#player'),keys=new Set()
+let collected=0
+try{collected=Number(localStorage.getItem('systo-sparks'))&63}catch{}
+let noticeTimer,target=null,drag=null,near=-1,last=0,gameTime=0,dancing=null,station=0
+function count(){return collected.toString(2).split('1').length-1}
+function refresh(){$('#count').textContent=count()+' / 6'}
+function message(text,duration=2500){
+ clearTimeout(noticeTimer);$('#notice').hidden=false;$('#notice').textContent=text
+ noticeTimer=setTimeout(()=>$('#notice').hidden=true,duration)
+}
+function award(i){
+ let fresh=!(collected>>i&1)
+ collected|=1<<i;refresh()
+ try{localStorage.setItem('systo-sparks',collected)}catch{}
+ if(fresh&&collected===63)message('Шесть искр! Над озером взлетели фонарики. Фестиваль продолжается ✦',6500)
+ else message(fresh?'✦ Искра · '+places[i][0]:'Снова в кругу · '+places[i][0])
+ chime()
+}
+function openPanel(title,html){
+ keys.clear();release();target=null
+ article.innerHTML=`<h2>${title}</h2>${html}`
+ if(!panel.open)panel.showModal()
+}
+function choice(label,fn){
+ let b=document.createElement('button');b.innerHTML=label;b.onclick=fn;article.append(b);return b
+}
+$('#close').onclick=()=>panel.close()
+panel.onclick=e=>{if(e.target===panel&&e.clientX<panel.getBoundingClientRect().left||e.target===panel&&e.clientX>panel.getBoundingClientRect().right)panel.close()}
+panel.onclose=()=>{player.mode='idle';keys.clear()}
+function showMap(){
+ openPanel('Вокруг озера','<p>Выбери точку, чтобы дойти до неё по берегу. Собери шесть искр и зажги фонарики над водой.</p>')
+ places.forEach(([name,genre],i)=>{
+  let d=round(diff(pos(i),player.x))
+  choice(`<div>${collected>>i&1?'✦':'◇'}　${name}<small>${i%2?'Лагерь':genre}</small></div><span>${abs(d)<8?'Здесь':(d<0?'← ':'→ ')+round(abs(d)/4)+' м'}</span>`,()=>{
+   panel.close();target={x:player.x+d,y:244};dancing=null;start()
+  }).className='row'
+ })
+ if(collected===63)choice('Собрать искры заново',()=>{collected=0;refresh();try{localStorage.removeItem('systo-sparks')}catch{}panel.close()})
+}
+$('#map').onclick=$('#score').onclick=showMap
+$('#help').onclick=()=>{
+ openPanel('Ночь у озера',`<p>Иди по берегу с помощью <b>WASD</b>, стрелок или джойстика. Можно просто коснуться тропы. На карте <b>M</b> выбери цель для прогулки.</p>
+ <p>На сцене начни танец и нажимай <b>Е</b> или кнопку, когда ромб в центре шкалы. У костра присядь и заговори с кем-нибудь. За каждое место получишь искру.</p>
+ <p>Кнопка ▶ включает эфир Hirschmilch. Если связь пропадёт, заиграет местный синтезатор. Громкость меняется с расстоянием.</p>`)
+ choice('Открыть карту',showMap)
+}
+$('#full').onclick=async()=>{
+ try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
+ catch{message('Полный экран недоступен. Добавь игру на экран «Домой».')}
+}
+if(!document.fullscreenEnabled)$('#full').hidden=true
+// One stream at a time; spatial attenuation and a local sequencer share the same output.
+let ac,master,radio,bus,local,analyser,bins,enabled=false,live=false,volume=.74,step=0,next=0,synthetic=false
+const tempos=[144,92,130]
+function init(){
+ if(!ac){
+  ac=new AudioContext();master=ac.createGain();master.connect(ac.destination)
+  bus=ac.createGain();bus.connect(master);local=ac.createGain();local.connect(bus)
+  radio=new Audio();radio.crossOrigin='anonymous';radio.playsInline=true
+  analyser=ac.createAnalyser();analyser.fftSize=256;bins=new Uint8Array(128)
+  ac.createMediaElementSource(radio).connect(analyser);analyser.connect(bus)
+  radio.onplaying=()=>{live=true;display()}
+  radio.onwaiting=radio.onerror=radio.onpause=()=>{live=false;display()}
+  setInterval(sequence,35)
+ }
+ ac.resume();master.gain.value=volume
+}
+function tone(t,f,end,dur,g,type='sine',dest=local){
+ let o=ac.createOscillator(),v=ac.createGain()
+ o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(end,t+dur*.55)
+ v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(g,t+.007);v.gain.exponentialRampToValueAtTime(.0001,t+dur)
+ o.connect(v);v.connect(dest);o.start(t);o.stop(t+dur)
+}
+function sequence(){
+ if(!enabled||live||ac.state!=='running')return
+ next=max(ac.currentTime+.012,next)
+ while(next<ac.currentTime+.15){
+  let s=station/2,i=step++%64,f=[55,65.41,49,55][floor(i/16)]
+  if(i%4===0)tone(next,163,40,.32,.55)
+  else if(s===0||i%4===2)tone(next,f*1.25,f,.146,.24,'triangle')
+  if(i%2)tone(next,6854,2311,.041,.036,'square')
+  if(i%3===0||i%8===2){
+   let hz=f*[4,6,8,12,9.51,6,7.13,4][floor(i/3)%8]
+   tone(next,hz,hz*.999,s===1?2:.53,.095,'triangle')
+   tone(next+45/tempos[s],hz,hz,1,.035)
+  }
+  if(i%8===0)for(let n of [2,3,4.76])tone(next,f*n,f*n,3,.09)
+  next+=15/tempos[s]
+ }
+}
+function chime(){if(enabled)for(let i=0;i<4;i++)tone(ac.currentTime+.02+i*.1,440*1.5**i,440*1.5**i,.6,.09,'sine',master)}
+function display(){
+ $('#track').textContent=places[station][0]
+ $('#genre').textContent=places[station][1]+' · '+(enabled?(live?'Hirschmilch':'Синтезатор'):'Hirschmilch')
+ btn.classList.toggle('playing',enabled)
+ btn.title=enabled?'Пауза':'Включить музыку'
+ $('#waves').setAttribute('d',enabled&&volume?'M16 9q3 3 0 6m3-9q6 6 0 12':'M16 9l6 6m0-6l-6 6')
+}
+function tune(){
+ live=false;display()
+ if(!enabled)return
+ radio.pause()
+ if(!synthetic){
+  radio.src='https://hirschmilch.de:7501/'+places[station][2]+'.mp3'
+  radio.play().catch(()=>{})
+ }
+}
+let paused=false
+function start(){if(!enabled&&!paused){init();enabled=true;tune()}else if(enabled)ac.resume()}
+function toggle(){
+ if(enabled){enabled=false;paused=true;radio.pause();ac.suspend();display()}
+ else {paused=false;start()}
+}
+btn.onclick=toggle
+$('#eq').innerHTML=[7,13,22,11,28,17,8,19,12,6].map((h,i)=>`<i style="height:${h}px;animation-delay:-${i*.33}s"></i>`).join('')
+$('#sound').onclick=()=>{
+ openPanel('Звук',`<label>Громкость <input aria-label="Громкость" type="range" min="0" max="100" value="${volume*100}"></label>`)
+ $('input').oninput=e=>{volume=e.target.value/100;start();if(ac)master.gain.value=volume;display()}
+ choice(enabled?'Выключить звук':'Включить звук',()=>{toggle();panel.close()})
+ choice(synthetic?'Подключить Hirschmilch':'Только синтезатор',()=>{synthetic=!synthetic;if(enabled)tune();else{paused=false;start()}panel.close()})
+}
+function mix(){
+ let i=[0,2,4].sort((a,b)=>abs(diff(player.x,pos(a)))-abs(diff(player.x,pos(b))))[0]
+ if(i!==station){station=i;tune()}
+ if(!enabled)return
+ let dist=abs(diff(player.x,pos(i)))
+ bus.gain.setTargetAtTime(.075+.88*max(0,1-dist/226)**1.45,ac.currentTime,.16)
+ local.gain.setTargetAtTime(live?0:1,ac.currentTime,.08)
+ if(live){analyser.getByteFrequencyData(bins);energy=bins[2]/255}
+ else energy=.5+.5*cos(tm*tempos[i/2]*tau/60)
+}
+function sit(i){
+ let [name,npc,say,a,b,answer]=places[i]
+ player.mode='sit'
+ openPanel(name,`<b>${npc} у костра</b><p>${say}</p>`)
+ for(let text of [a,b])choice(text,()=>{
+  openPanel(name,`<b>${text}</b><p>${npc}: ${answer}</p>`)
+  choice('Вернуться на тропу',()=>{award(i);panel.close()})
+ })
+}
+function rhythm(){
+ let d=dancing,phase=(performance.now()/1000-d.t)*tempos[near/2]/120
+ return phase
+}
+function act(){
+ if(near<0||panel.open)return
+ target=null;start()
+ if(near%2){sit(near);return}
+ if(!dancing){
+  dancing={t:performance.now()/1000,hits:0,last:-1}
+  message('Нажимай в центре шкалы · 4 попадания',2700)
+ }else{
+  let p=rhythm(),beat=round(p)
+  if(beat===dancing.last)return
+  if(abs(p-beat)<.19&&beat>0){
+   dancing.last=beat
+   if(++dancing.hits>=4){award(near);dancing=null}
+  }else message('Лови ромб в центре',650)
+ }
+}
+action.onclick=act
+function promptAction(){
+ near=places.findIndex((_,i)=>abs(diff(player.x,pos(i)))<(i%2?54:84))
+ action.hidden=near<0
+ if(near<0)return
+ let label=near%2?'Сесть у костра':dancing?'В такт · '+dancing.hits+' / 4':'Танцевать'
+ if(action.textContent!==label)action.textContent=label
+ if(dancing){
+  let p=rhythm(),x=round(W/2),y=round(player.y+Y-63)
+  box(x-53,y-6,107,13,ink);box(x-19,y-5,39,11,'#308474')
+  let u=round(x+(p-round(p))*100)
+  for(let j=-4;j<=4;j++)box(u-4+abs(j),y+j,9-abs(j)*2,gold)
+ }
+}
+onkeydown=e=>{
+ if(panel.open)return
+ if(['Space','Enter'].includes(e.code))e.preventDefault()
+ keys.add(e.code)
+ if(e.repeat)return
+ if(e.code==='KeyM')showMap()
+ if(['KeyE','Space','Enter'].includes(e.code))act()
+ if(e.code==='Escape'){dancing=null;target=null}
+ if(/Arrow|Key[WASD]/.test(e.code))start()
+}
+onkeyup=e=>keys.delete(e.code)
+onblur=()=>{keys.clear();release()}
+canvas.onpointerdown=e=>{
+ start();canvas.setPointerCapture(e.pointerId)
+ let rect=$('#stick').getBoundingClientRect(),stick=rect.width&&e.clientX<rect.right+25&&e.clientY>rect.top-30
+ drag={x:stick?rect.x+rect.width/2:e.clientX,y:stick?rect.y+rect.height/2:e.clientY,u:0,v:0,stick}
+ target=null
+ if(stick)canvas.onpointermove(e)
+}
+canvas.onpointermove=e=>{
+ if(!drag)return
+ let x=e.clientX-drag.x,y=e.clientY-drag.y,d=max(33,hypot(x,y))
+ drag.u=x/d;drag.v=y/d
+ if(hypot(x,y)>7||drag.stick)drag.moved=true
+ $('#stick i').style.transform=`translate(${33*drag.u}px,${33*drag.v}px)`
+}
+function release(){drag=null;$('#stick i').style.transform=''}
+canvas.onpointerup=e=>{
+ if(drag&&!drag.moved)target={x:cam+e.clientX*W/innerWidth-W/2,y:max(230,min(275,e.clientY*H/innerHeight-Y))}
+ release()
+}
+canvas.onpointercancel=release
+function move(dt){
+ let down=(a,b)=>Number(keys.has('Key'+a)||keys.has('Arrow'+b))
+ let u=down('D','Right')-down('A','Left'),v=down('S','Down')-down('W','Up')
+ if(drag?.moved){u=drag.u;v=drag.v}
+ if(u||v){target=null;dancing=null}
+ if(target){
+  dancing=null
+  let dx=target.x-player.x,dy=target.y-player.y
+  if(hypot(dx,dy)<4)target=null
+  else {u=dx;v=dy}
+ }
+ let scale=dt*78/max(1,hypot(u,v))
+ if(u)player.dir=Math.sign(u)
+ player.mode=u||v?'walk':dancing?'dance':'idle'
+ player.x+=scale*u;player.y=max(230,min(275,player.y+scale*v))
+ if(abs(player.x)>720){
+  let d=Math.sign(player.x)*1440
+  player.x-=d;cam-=d;if(target)target.x-=d
+ }
+ cam+=(player.x-cam)*(1-Math.exp(-dt*7))
+}
+function frame(t){
+ let dt=min(.05,(t-last)/1000);last=t;tm=t/1000;gameTime+=dt
+ let minutes=(1422+floor(gameTime/6))%1440
+ $('#time').textContent=[floor(minutes/60),minutes%60].map(x=>String(x).padStart(2,'0')).join(':')
+ if(!panel.open)move(dt)
+ mix();draw(player,collected===63);promptAction();requestAnimationFrame(frame)
+}
+onresize=resize;resize();display();refresh();requestAnimationFrame(frame)
