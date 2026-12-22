@@ -36,8 +36,11 @@ function choice(label,fn){
  let b=document.createElement('button');b.innerHTML=label;b.onclick=fn;article.append(b);return b
 }
 $('#close').onclick=()=>panel.close()
-panel.onclick=e=>{if(e.target===panel&&e.clientX<panel.getBoundingClientRect().left||e.target===panel&&e.clientX>panel.getBoundingClientRect().right)panel.close()}
-panel.onclose=()=>{player.mode='idle';keys.clear()}
+panel.onclick=e=>{
+ let r=panel.getBoundingClientRect()
+ if(e.target===panel&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))panel.close()
+}
+panel.onclose=()=>{panel.classList.remove('camp');player.mode='idle';keys.clear()}
 function showMap(){
  openPanel('Вокруг озера','<p>Выбери точку, чтобы дойти до неё по берегу. Собери шесть искр и зажги фонарики над водой.</p>')
  places.forEach(([name,genre],i)=>{
@@ -61,7 +64,7 @@ $('#full').onclick=async()=>{
 }
 if(!document.fullscreenEnabled)$('#full').hidden=true
 // One stream at a time; spatial attenuation and a local sequencer share the same output.
-let ac,master,radio,bus,local,analyser,bins,enabled=false,live=false,volume=.74,step=0,next=0,synthetic=false
+let ac,master,radio,bus,local,analyser,bins,fire,enabled=false,live=false,volume=.74,step=0,next=0,synthetic=false
 const tempos=[144,92,130]
 function init(){
  if(!ac){
@@ -70,6 +73,14 @@ function init(){
   radio=new Audio();radio.crossOrigin='anonymous';radio.playsInline=true
   analyser=ac.createAnalyser();analyser.fftSize=256;bins=new Uint8Array(128)
   ac.createMediaElementSource(radio).connect(analyser);analyser.connect(bus)
+  fire=ac.createGain();fire.gain.value=0;fire.connect(master)
+  let noise=ac.createBuffer(1,ac.sampleRate*7,ac.sampleRate),data=noise.getChannelData(0),pop=0,low=0
+  for(let i=0;i<data.length;i++){
+   if(Math.random()<.00019)pop=Math.random()*.65
+   let white=Math.random()*2-1
+   low=.98*low+white*.045;data[i]=low+pop*white;pop*=.995
+  }
+  let crackle=ac.createBufferSource();crackle.buffer=noise;crackle.loop=true;crackle.connect(fire);crackle.start()
   radio.onplaying=()=>{live=true;display()}
   radio.onwaiting=radio.onerror=radio.onpause=()=>{live=false;display()}
   setInterval(sequence,35)
@@ -111,6 +122,7 @@ function tune(){
  live=false;display()
  if(!enabled)return
  radio.pause()
+ if(synthetic){radio.removeAttribute('src');radio.load()}
  if(!synthetic){
   radio.src='https://hirschmilch.de:7501/'+places[station][2]+'.mp3'
   radio.play().catch(()=>{})
@@ -135,14 +147,19 @@ function mix(){
  if(i!==station){station=i;tune()}
  if(!enabled)return
  let dist=abs(diff(player.x,pos(i)))
- bus.gain.setTargetAtTime(.075+.88*max(0,1-dist/226)**1.45,ac.currentTime,.16)
+ let sitting=player.mode==='sit'
+ let campDist=min(...[1,3,5].map(i=>abs(diff(player.x,pos(i)))))
+ fire.gain.setTargetAtTime(sitting?.78:.45*max(0,1-campDist/78),ac.currentTime,.17)
+ bus.gain.setTargetAtTime(sitting?.08:.075+.88*max(0,1-dist/226)**1.45,ac.currentTime,.16)
  local.gain.setTargetAtTime(live?0:1,ac.currentTime,.08)
  if(live){analyser.getByteFrequencyData(bins);energy=bins[2]/255}
  else energy=.5+.5*cos(tm*tempos[i/2]*tau/60)
 }
 function sit(i){
  let [name,npc,say,a,b,answer]=places[i]
+ cam=player.x+diff(pos(i),player.x);player.x=cam-13;player.dir=1;player.y=246
  player.mode='sit'
+ panel.classList.add('camp')
  openPanel(name,`<b>${npc} у костра</b><p>${say}</p>`)
  for(let text of [a,b])choice(text,()=>{
   openPanel(name,`<b>${text}</b><p>${npc}: ${answer}</p>`)
@@ -236,10 +253,15 @@ function move(dt){
  }
  cam+=(player.x-cam)*(1-Math.exp(-dt*7))
 }
+let clockLabel=''
 function frame(t){
+ if(t-last<1000/65){requestAnimationFrame(frame);return}
  let dt=min(.05,(t-last)/1000);last=t;tm=t/1000;gameTime+=dt
  let minutes=(1422+floor(gameTime/6))%1440
- $('#time').textContent=[floor(minutes/60),minutes%60].map(x=>String(x).padStart(2,'0')).join(':')
+ if(clockLabel!==minutes){
+  clockLabel=minutes
+  $('#time').textContent=[floor(minutes/60),minutes%60].map(x=>String(x).padStart(2,'0')).join(':')
+ }
  if(!panel.open)move(dt)
  mix();draw(player,collected===63);promptAction();requestAnimationFrame(frame)
 }

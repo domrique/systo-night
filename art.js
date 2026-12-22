@@ -169,7 +169,29 @@ function tent(x,y,col,r){
 function camp(x,id){
  seed=id+30
  cable(x-53,102,x+63,77,37)
- tent(x+34,212,['#ff9347','#e5558c','#6dc69e'][id],32);tent(x-32,214,'#548fa0',23)
+ if(id===1){
+  // Birch poles, embroidered awning and a hanging lamp.
+  for(let s of [-1,1]){
+   line(x+s*44,215,x+s*38,150,'#dab59e',2)
+   for(let i=0;i<11;i++)box(x+s*(38+i*.6),153+i*5,2,1,ink)
+  }
+  poly('#9e3870',x-41,154,x,143,x+43,153,x+51,173,x,165,x-51,173)
+  for(let i=-5;i<=5;i++){
+   let y=165+abs(i)*1.5
+   line(x+i*9-4,y-5,x+i*9,y+3,gold)
+   line(x+i*9+4,y-5,x+i*9,y+3,gold)
+  }
+  line(x,166,x,182,ink);box(x-3,181,7,9,gold);glow(x,185,20,'#ff8050',.75)
+ }
+ if(id===2){
+  for(let s of [-1,1])line(x+s*31,212,x-s*8,146,'#9f664b',2)
+  poly('#5cb2a5',x-30,210,x,155,x+30,210)
+  poly('#28416a',x-30,210,x,155,x+2,210)
+  poly('#ffae55',x-9,210,x,183,x+9,210)
+  for(let j=0;j<5;j++)box(x-12+j*5,180,3,3,gold)
+ }
+ tent(x+(id?42:34),212,['#ff9347','#e5558c','#6dc69e'][id],id?23:32)
+ tent(x-(id?43:32),214,['#548fa0','#b86d38','#ae487b'][id],23)
  glow(x,228,80,'#ff5418',.44,35);glow(x,213,42,'#ff8018',.44)
  for(let j=0;j<5;j++)person(x+[-23,-12,9,24,18][j], [227,219,218,227,235][j],j+id*6,'sit',j<2?1:-1)
  oval(x,229,14,4,'#5e2f39')
@@ -283,7 +305,13 @@ function hero(x,y,dir,mode){
  glow(0,v,10,mint,.34);c.restore()
 }
 function draw(player,won){
- c.save();c.translate(0,Y);landscape()
+ c.save();c.translate(0,Y)
+ if(player.mode==='sit'){
+  let z=min(2.25,W/142)
+  c.translate(W*(innerHeight<561?.73:.5),round(H*.7)-Y)
+  c.scale(z,z);c.translate(-W/2,-220)
+ }
+ landscape()
  let origin=round(W/2-cam)
  function tile(img,off){for(let x=off%1440-1440;x<W;x+=1440)c.drawImage(img,x,0)}
  tile(bank,origin)

@@ -44,6 +44,12 @@ kbd:last-child{margin-left:15px;margin-right:4px}
 #stick i{background:#eeeeff88;width:44px;height:44px;border-radius:100%}
 dialog{padding:26px;width:min(440px,94vw);max-height:88dvh;background:#13132df7;touch-action:pan-y}
 dialog::backdrop{background:#03041b85}
+dialog.camp{margin:var(--top) auto auto;max-height:49dvh;padding:19px 22px}
+dialog.camp::backdrop{background:linear-gradient(#03041b88,transparent 60%)}
+.camp h2{margin-bottom:10px}
+.camp p{margin:8px 0}
+.camp article button{display:inline-block;width:auto;margin-right:8px;padding:10px;color:var(--mint)}
+@media(max-height:560px){dialog.camp{max-height:86dvh;margin:5dvh auto 0 3vw;width:43vw;font-size:14px}.camp h2{font-size:16px}}
 #close{position:absolute;top:14px;right:14px;width:36px;height:36px}
 h2{font:20px U;margin:0 28px 20px 0}
 p{color:#cfcee8;line-height:1.5}
@@ -55,7 +61,7 @@ input{accent-color:var(--mint);width:100%;margin:14px 0}
 @media(pointer:coarse),(max-width:700px){
 #stick{display:flex}#keys{display:none}#player{right:var(--edge);left:auto;padding:9px 12px;font-size:14px;gap:8px}#eq{display:none}#play{width:33px;height:33px}
 #score{bottom:calc(var(--bottom) + 64px);height:38px;font-size:14px;padding:0 12px;gap:5px}.gem{font-size:24px}
-#action{bottom:calc(var(--bottom) + 85px)}
+#action{bottom:calc(var(--bottom) + 110px)}
 }
 @media(max-width:600px),(max-height:500px){
 .brand{font-size:18px;gap:3px}.clock{gap:3px;margin:0;font-size:13px;padding:0;border:0}.clock svg{width:15px}
@@ -63,3 +69,5 @@ nav{gap:5px}nav button{width:36px;height:36px;border-radius:11px;font-size:18px}
 }
 @media(max-width:370px){.clock{display:none}}
 @media(max-height:500px){#action{bottom:4%}#stick{width:84px;height:84px}}
+@media(max-width:600px) and (min-height:501px) and (max-height:740px){#action{bottom:59%}}
+body:has(.camp[open])> :is(button,header,#keys,#stick){visibility:hidden}
