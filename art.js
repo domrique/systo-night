@@ -105,7 +105,7 @@ function resize(){
  })
 }
 function grass(x,y,col,h){for(let a=-1;a<=1;a++)line(x,y,x+h*a*.52,y-h*rand(),col)}
-function landscape(){
+function landscape(onLake=false){
  c.drawImage(sky,0,-Y)
  let m=round(W*.58)
  c.globalCompositeOperation='lighter'
@@ -118,7 +118,7 @@ function landscape(){
   }
  }
  c.globalCompositeOperation='source-over';c.globalAlpha=1
- let my=round(65-Y*.26)
+ let my=onLake?max(round(65-Y*.26),212-round(H*.37)):round(65-Y*.26)
  glow(m,my,63,'#95ccff',.5);glow(m,my,31,'#ffece7',.58)
  oval(m,my,17,17,'#ffeadb');oval(m-2,my-2,15,15,'#fffbe0')
  seed=77
@@ -427,9 +427,10 @@ function pathLife(origin){
    if(i===2){box(x-23,223,46,11,ink);for(let a of [-1,1])speaker(x+a*24,228,gold)}
    guest(x,235,i+2,.76,diff(player.x,p.x)>0?1:-1,false)
   }
-  let y=round((i?181:199)+sin(tm*3)*2)
-  let col=[story.friend,story.album,story.jam][i]?mint:gold
-  glow(x,y,14,col,.4);oval(x,y,7,7,ink);box(x-1,y-4,3,6,col);box(x-1,y+3,3,2,col)
+  if(![story.friend,story.album,story.jam][i]){
+   let y=round((i?181:199)+sin(tm*3)*2)
+   glow(x,y,10,gold,.5);stars(x,y,gold)
+  }
  }
  if(story.fox)for(let j=0;j<3;j++){
   if(story.bells>>j&1)continue

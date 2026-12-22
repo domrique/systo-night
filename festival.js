@@ -14,10 +14,13 @@ function radioURL(){
  return ch[3]?`https://stream.radioparadise.com/${ch[2]}`:`https://hirschmilch.de:7501/${ch[2]}.mp3`
 }
 function radioMenu(camp){
- openPanel('Радиостанции','<small>Выбери эфир для всей прогулки или слушай ближайшую сцену.</small>')
+ openPanel('Радиостанции','<p>Радио играет до следующей сцены.</p><label class="pin"><input type="checkbox" id="pin"> Не менять станцию при переходе</label>')
+ $('#pin').checked=pinned
+ $('#pin').onchange=e=>{if(story.channel>=0){pinned=e.target.checked;display()}}
  function option(i,text,genre){
   const selected=!story.jam&&!synthetic&&story.channel===i
   choice(`<div>${text}<small>${genre}</small></div><span>${selected?'●':'▷'}</span>`,()=>{
+   pinned=i>=0&&$('#pin').checked
    story.channel=i;story.jam=false;synthetic=false;paused=false;saveStory()
    if(enabled)tune();else start()
    if(camp)enterFire(fireId)
@@ -25,7 +28,7 @@ function radioMenu(camp){
   }).className='row'+(selected?' selected':'')
  }
  if(camp)choice('К костру',()=>enterFire(fireId))
- option(-1,'По месту','Музыка меняется у сцен')
+ option(-1,'Музыка сцен','Автоматически по маршруту')
  channels.forEach(([name,style,,rp],i)=>option(i,name,`${rp?'Radio Paradise':'Hirschmilch'} · ${style}`))
 }
 $('#stations').onclick=()=>radioMenu(false)
@@ -36,14 +39,6 @@ const sites=[
 ]
 let venue=-1,inside=-1,drums=null,boat=null,logs=[],treat=null
 const snacks=['Морошка','Пирожки','Мёд'],caps=['Без украшений','Венок','Уши лиса','Корона']
-function venueLinks(){
- sites.forEach(({name,x,detail},i)=>{
-  let d=diff(x,player.x)
-  choice(`<div>${name}<small>${detail}</small></div><span>${abs(d)<12?'Здесь':(d<0?'← ':'→ ')+round(abs(d)/4)+' м'}</span>`,()=>{
-   panel.close();target={x:player.x+d,y:260};dancing=null;start()
-  }).className='row special'
- })
-}
 function openVenue(i){
  target=null;dancing=null;inside=i
  panel.className='camp venue'
@@ -136,24 +131,8 @@ function hitDrum(i){
   $('#drumHint').textContent=`+3 жетона! В кошельке ◉ ${story.coins} · ещё круг?`
  }else $('#drumHint').textContent=`Удары: ${min(8,d.hits)} / 8 · Инструменты: ${min(2,totalBits(d.types))} / 2`
 }
-function launch(){
- boat={x:0,v:0,found:0,t:0,points:[-48,41,-10,53,-35]}
- openPanel('Старый причал','<small id="rowing">Греби к огонькам. Собери пять отражений · +3 жетона</small>')
- choice('← Левее',()=>row(-1));choice('Правее →',()=>row(1))
-}
-function row(dir){boat.v=dir*55;drumSound(3,.48)}
 function updateVenue(dt){
- if(boat){
-  let b=boat;b.t+=dt;b.x=min(74,max(-74,b.x+b.v*dt));b.v*=Math.exp(-dt*2.1)
-  if(b.found<5&&abs(b.x-b.points[b.found])<10){
-   soundNote(b.found++);$('#rowing').textContent=`Огоньки · ${b.found} / 5`
-   if(b.found===5){
-    story.coins+=3;saveStory();chime()
-    $('#rowing').textContent='Озеро проснулось! +3 жетона'
-    choice('Ещё заплыв',launch)
-   }
-  }
- }
+ if(boat)navigateLake(dt)
  if(!drums)return
  let d=drums
  d.flash=d.flash.map(v=>max(0,v-4*dt))
@@ -332,44 +311,13 @@ function landmark(x,j){
  c.restore()
 }
 function venueScene(){
+ if(boat){paintLake();return}
  let wide=W/H>=1.2,x=round(W*(wide?.29:.5)),y=round(H*(wide?.63:.366))
  let z=min(W/(wide?460:230),H/(wide?236:404))
- c.save();c.translate(0,boat?min(Y,y-57*z-151):Y);landscape();c.restore()
+ c.save();c.translate(0,Y);landscape();c.restore()
  c.save();c.translate(x,y);c.scale(z,z)
  seed=231
- if(boat){
-  box(-1200,-57,2400,850,grad(-57,132,'#753d96','#1b4888','#102856','#090c2d'))
-  for(let k=0;k<65;k++){
-   let u=k*8-260,v=-56+sin(u*.12)*1.5
-   box(u,v,2,1,gold);glow(u,v,5,'#ff8444',.54)
-   for(let j=0;j<4;j++)box(u+sin(tm+j+k)*2,v+2+j*2,1,1,'#ffbe8f88')
-  }
-  for(let i=0;i<520;i++){
-   let u=rand()*540-270,v=rand()*216-57
-   box(u+sin(v+tm)*4,v,rand()*14,1,pick(['#468cc599','#7075c388','#803fa588']))
-   if(i%4===0)box((rand()-.5)*(35+v*.33)+sin(tm+v)*6,v,rand()*12,1,'#ffd4ba88')
-  }
-  for(let i=0;i<34;i++){
-   let u=(rand()-.5)*218,v=rand()*108+12
-   if(abs(u)<79)continue
-   oval(u,v,10,3,'#24756e');lotus(u,v,8,rose)
-  }
-  for(let k=0;k<7;k++){
-   let h=k*3+(tm*6)%3
-   for(let s of [-1,1])box(boat.x+s*(h+4)-6,14+h,9+h*.15,1,'#89ccff70')
-  }
-  if(boat.found<5){
-   let u=boat.points[boat.found]
-   stars(u,-10,gold);glow(u,-10,25,'#ffb03d',.95)
-  }else for(let i=0;i<80;i++)stars(rand()*240-120,95-(tm*24+rand()*180)%180,gold)
-  let u=boat.x,v=round(7+2*sin(tm*2))
-  hero(u,v,boat.v<0?-1:1,'sit')
-  poly('#a7523a',u-30,v-7,u+30,v-7,u+18,v+7,u-18,v+7)
-  line(u-30,v-7,u+30,v-7,gold,2)
-  let side=boat.v<0?-1:1
-  line(u-6*side,v-10,u+side*(19+sin(tm*3)*7),v+13,'#ecad74',2)
-  oval(u+side*(19+sin(tm*3)*7),v+14,3,2,'#ce8244')
- }else{
+ {
   box(-1200,-38,2400,850,grad(-38,110,'#351831','#643139','#0c0b24'))
   for(let i=0;i<600;i++)box(rand()*530-265,rand()*140-37,rand()*9,1,pick(['#ffc08936','#0a0b2559']))
   if(inside===0){

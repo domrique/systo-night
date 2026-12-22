@@ -8,11 +8,15 @@ const places=[
 ]
 const pos=i=>floor(i/2)*480+(i%2?153:-112)
 const diff=(a,b)=>((a-b+2160)%1440+1440)%1440-720
-const player={x:0,y:259,dir:-1,mode:'idle'}
+const player={x:pos(0),y:259,dir:-1,mode:'idle'}
+cam=player.x
 const panel=$('#panel'),article=$('article'),action=$('#action'),btn=$('#player'),keys=new Set()
 let collected=0
 try{collected=Number(localStorage.getItem('systo-sparks'))&63}catch{}
 let noticeTimer,target=null,drag=null,near=-1,last=0,gameTime=0,dancing=null,station=0
+// A previous session's manual choice must never silently override the festival.
+story.channel=-1;story.jam=false
+let pinned=false,progressAt=0,lastTime=0,retry=0
 function count(){return collected.toString(2).split('1').length-1}
 function refresh(){$('#count').textContent=count()+' / 6'}
 function message(text,duration=2500){
@@ -44,14 +48,18 @@ panel.onclick=e=>{
 }
 panel.onclose=()=>{leaveStory();player.mode='idle';keys.clear()}
 function showMap(){
- openPanel('Вокруг озера',`<p>Выбери место на тропе · <b>◉ ${story.coins}</b> · Угощения: ${story.bag.reduce((a,b)=>a+b,0)}</p>`)
- venueLinks()
- places.forEach(([name,genre],i)=>{
-  let d=round(diff(pos(i),player.x))
-  choice(`<div>${collected>>i&1?'✦':'◇'}　${name}<small>${i%2?genre+' · '+['Чай на огне','Лесное эхо','Звёздная нить'][(i-1)/2]:genre}</small></div><span>${abs(d)<8?'Здесь':(d<0?'← ':'→ ')+round(abs(d)/4)+' м'}</span>`,()=>{
-   panel.close();target={x:player.x+d,y:244};dancing=null;start()
-  }).className='row'
- })
+ panel.className='atlas'
+ openPanel('Карта фестиваля',`<div class="wallet"><b>◉ ${story.coins} жет.</b> · Угощения: ${story.bag.reduce((a,b)=>a+b,0)} · ✦ ${count()}/6</div>
+ <div id="chart"></div><p>Выбери место на карте или в списке. Герой дойдёт сам.</p><div class="mapList"></div>`)
+ if(!stops.length)buildSigns()
+ chart()
+ for(let p of stops){
+  let d=diff(p.x,player.x),here=abs(d)<p.r
+  let desc=p.detail||p.info(),earned=p.spark!==undefined&&(collected>>p.spark&1)
+  let b=choice(`<div>${p.name}${earned?' ✦':''}<small>${desc}</small></div><span>${here?'Вы здесь':(d<0?'← ':'→ ')+Math.ceil(abs(d)/4)+' м'}</span>`,()=>walkTo(p))
+  b.className=`row ${p.kind}${here?' here':''}`
+  $('.mapList').append(b)
+ }
  journal()
  if(collected===63)choice('Собрать искры заново',()=>{collected=0;refresh();try{localStorage.removeItem('systo-sparks')}catch{}panel.close()})
 }
@@ -59,7 +67,7 @@ $('#map').onclick=$('#score').onclick=showMap
 $('#help').onclick=()=>{
  openPanel('Ночь у озера',`<p>Иди по берегу с помощью <b>WASD</b>, стрелок или джойстика. Можно просто коснуться тропы. На карте <b>M</b> выбери цель для прогулки.</p>
  <p>На сцене начни танец и нажимай <b>Е</b> или кнопку, когда ромб в центре шкалы. В лагерях завари чай, сыграй с Яном и сплети созвездие. За каждое место получишь искру.</p>
- <p>Ищи <b>!</b> на тропе. Знакомые и их просьбы записаны под картой. Подарки из лагерей пригодятся у Лёвы.</p>
+ <p>Нажми на подпись над персонажем, чтобы подойти к нему. Встречи отмечены на карте жёлтым. Подарки из лагерей пригодятся у Лёвы.</p>
  <p>В маркете есть еда и головные уборы. Жетоны дают за танцы, игры у костров и барабанный круг. Вкладка <b>Радиостанции (R)</b> позволяет взять любимый эфир с собой.</p>
  <p>Кнопка ▶ включает эфир Hirschmilch. Если связь пропадёт, заиграет местный синтезатор. Громкость меняется с расстоянием.</p>`)
  choice('Открыть карту',showMap)
@@ -87,8 +95,9 @@ function init(){
    low=.98*low+white*.045;data[i]=low+pop*white;pop*=.995
   }
   let crackle=ac.createBufferSource();crackle.buffer=noise;crackle.loop=true;crackle.connect(fire);crackle.start()
-  radio.onplaying=()=>{live=true;display()}
-  radio.onwaiting=radio.onerror=radio.onpause=()=>{live=false;display()}
+  radio.onplaying=()=>{if(!enabled||radio.paused)return;live=true;retry=0;progressAt=performance.now();display()}
+  radio.onwaiting=radio.onerror=radio.onpause=radio.onended=()=>{live=false;display()}
+  setInterval(checkStream,1000)
   setInterval(sequence,35)
  }
  ac.resume();master.gain.value=volume
@@ -119,22 +128,48 @@ function sequence(){
 function chime(){if(enabled)for(let i=0;i<4;i++)tone(ac.currentTime+.02+i*.1,440*1.5**i,440*1.5**i,.6,.09,'sine',master)}
 function display(){
  let channel=channels[story.channel]
+ let manual=story.jam||channel||synthetic
+ $('#follow').hidden=!manual
+ $('#follow').textContent=(pinned?'Закреплено':'Свой звук')+' · Вернуть сцены'
  $('#track').textContent=story.jam?'Полевой микс':channel?channel[0]:places[station][0]
- $('#genre').textContent=story.jam?`Лёва · ${story.bpm||114} BPM`:(channel?channel[1]:places[station][1])+' · '+(synthetic||enabled&&!live?'Синтезатор':channel?.[3]?'Radio Paradise':'Hirschmilch')
+ let state=!enabled?'Включить звук':synthetic?'Синтезатор':live?(channel?.[3]?'Radio Paradise':'В эфире'):retry?'Синтезатор · повтор':'Подключение…'
+ $('#genre').textContent=story.jam?`Лёва · ${story.bpm||114} BPM`:(channel?channel[1]:places[station][1])+' · '+state
  btn.classList.toggle('playing',enabled)
  btn.title=enabled?'Пауза':'Включить музыку'
  $('#waves').setAttribute('d',enabled&&volume?'M16 9q3 3 0 6m3-9q6 6 0 12':'M16 9l6 6m0-6l-6 6')
 }
-function tune(){
- live=false;display()
+function tune(reconnect=false){
+ if(!reconnect)retry=0
+ lastTime=0;progressAt=performance.now();live=false;display()
  if(!enabled)return
  radio.pause()
  if(synthetic||story.jam){radio.removeAttribute('src');radio.load()}
  else{
   radio.src=radioURL()
-  radio.play().catch(()=>{})
+  radio.play().catch(()=>{if(radio.error){live=false;display()}})
  }
 }
+function checkStream(){
+ if(!enabled||synthetic||story.jam||document.hidden||ac.state!=='running')return
+ let now=performance.now()
+ if(radio.currentTime>lastTime+.01){
+  lastTime=radio.currentTime;progressAt=now
+  if(!live&&radio.readyState>=3){live=true;display()}
+ }else if(now-progressAt>min(30000,8000*(1+retry))){
+  retry++;tune(true)
+ }else if(live&&now-progressAt>2600){live=false;display()}
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&enabled){
+  ac.resume()
+  if(!synthetic&&!story.jam&&(radio.paused||radio.error))tune()
+ }
+})
+function followStages(){
+ story.channel=-1;story.jam=false;synthetic=false;pinned=false;saveStory()
+ if(enabled)tune();else display()
+}
+$('#follow').onclick=followStages
 let paused=false
 function start(){if(!enabled&&!paused){init();enabled=true;tune()}else if(enabled)ac.resume()}
 function toggle(){
@@ -153,7 +188,11 @@ $('#sound').onclick=()=>{
 }
 function mix(){
  let i=[0,2,4].sort((a,b)=>abs(diff(player.x,pos(a)))-abs(diff(player.x,pos(b))))[0]
- if(i!==station){station=i;if(story.channel<0)tune()}
+ if(i!==station&&abs(diff(player.x,pos(i)))+12<abs(diff(player.x,pos(station)))){
+  station=i
+  if(story.channel>=0&&!pinned)story.channel=-1
+  if(story.channel<0&&!story.jam)tune()
+ }
  if(!enabled)return
  let dist=abs(diff(player.x,pos(i)))
  let sitting=player.mode==='sit'
@@ -175,7 +214,7 @@ function rhythm(){
  return phase
 }
 function act(){
- if(panel.open)return
+ if(panel.open||target?.place)return
  if(venue>=0){start();openVenue(venue);return}
  if(visitor>=0){start();meet(visitor);return}
  if(near<0)return
@@ -223,8 +262,8 @@ function promptAction(){
  }
 }
 onkeydown=e=>{
- if(boat&&['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code)){
-  e.preventDefault();row(['ArrowLeft','KeyA'].includes(e.code)?-1:1);return
+ if(boat&&/^(Arrow(Left|Right|Up|Down)|Key[WASD])$/.test(e.code)){
+  e.preventDefault();keys.add(e.code);boat.goal=null;return
  }
  if(drums&&!e.repeat&&['KeyA','KeyS','KeyD','KeyF'].includes(e.code)){
   e.preventDefault();hitDrum(['KeyA','KeyS','KeyD','KeyF'].indexOf(e.code));return
@@ -241,7 +280,7 @@ onkeydown=e=>{
  if(/Arrow|Key[WASD]/.test(e.code))start()
 }
 onkeyup=e=>keys.delete(e.code)
-onblur=()=>{keys.clear();release()}
+onblur=()=>{keys.clear();release();if(boat)boat.held=0}
 canvas.onpointerdown=e=>{
  start();canvas.setPointerCapture(e.pointerId)
  let rect=$('#stick').getBoundingClientRect(),stick=rect.width&&e.clientX<rect.right+25&&e.clientY>rect.top-30
@@ -260,8 +299,9 @@ function release(){drag=null;$('#stick i').style.transform=''}
 canvas.onpointerup=e=>{
  if(drag&&!drag.moved){
   let x=cam+e.clientX*W/innerWidth-W/2,y=e.clientY*H/innerHeight-Y
-  let who=trail.find(p=>abs(diff(x,p.x))<20&&abs(y-217)<33)||sites.find(p=>abs(diff(x,p.x))<38&&abs(y-190)<54)
-  target=who?{x:player.x+diff(who.x,player.x),y:259}:{x,y:max(230,min(275,y))}
+  let who=stops.find(p=>abs(diff(x,p.x))<p.r&&y>=p.y&&y<240)
+  if(who)walkTo(who)
+  else target={x,y:max(230,min(275,y))}
  }
  release()
 }
@@ -274,7 +314,7 @@ function move(dt){
  if(target){
   dancing=null
   let dx=target.x-player.x,dy=target.y-player.y
-  if(hypot(dx,dy)<4)target=null
+  if(hypot(dx,dy)<4){player.x=target.x;player.y=target.y;target=null}
   else {u=dx;v=dy}
  }
  let scale=dt*78/max(1,hypot(u,v))
@@ -297,6 +337,6 @@ function frame(t){
   $('#time').textContent=[floor(minutes/60),minutes%60].map(x=>String(x).padStart(2,'0')).join(':')
  }
  if(!panel.open)move(dt)
- updateStory(dt);updateVenue(dt);mix();draw(player,collected===63);promptAction();requestAnimationFrame(frame)
+ updateStory(dt);updateVenue(dt);mix();draw(player,collected===63);promptAction();signs();requestAnimationFrame(frame)
 }
 onresize=resize;resize();display();refresh();requestAnimationFrame(frame)

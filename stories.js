@@ -27,20 +27,15 @@ function soundNote(n,delay=0){
  tone(t,hz*2.01,hz*2,.29,.08,'triangle',master)
  tone(t+.22,hz/2,hz/2,1,.07,'sine',master)
 }
+function questInfo(i){
+ return [
+  story.friend?(story.stay?'Ждёт на тропе':'Идёт за тобой'):story.fox?story.bells===7?'Верни бубенцы лису':`Бубенцы · ${totalBits(story.bells)}/3`:'Найти бубенцы',
+  story.album?'Посмотреть альбом':story.camera?`Снимки сцен · ${Object.keys(story.photos).length}/3`:'Фотограф · взять камеру',
+  `Собрать трек · ${totalBits(story.gifts)}/3`
+ ][i]
+}
 function journal(){
  if(story.gifts===7)choice('✦ Четвёртая сцена · Под водой',underwater)
- article.insertAdjacentHTML('beforeend',`<h3>На тропе</h3>`)
- let progress=[
-  story.friend?'Идёт за тобой':story.fox?story.bells===7?'Верни бубенцы лису':`Бубенцы в ельнике · ${totalBits(story.bells)}/3`:'Кто шуршит в траве?',
-  story.album?'Посмотреть альбом':story.camera?`Снимки сцен · ${Object.keys(story.photos).length}/3`:'Съёмка на плёнку',
-  `Собрать трек · ${totalBits(story.gifts)} из 3 подарков`
- ]
- trail.forEach((p,i)=>{
-  let d=diff(p.x,player.x)
-  choice(`<div>${p.name}<small>${progress[i]}</small></div><span>${abs(d)<12?'Здесь':(d<0?'← ':'→ ')+round(abs(d)/4)+' м'}</span>`,()=>{
-   panel.close();target={x:player.x+d,y:259};dancing=null;start()
-  }).className='row'
- })
  if(story.fox&&story.bells!==7)choice('Искать бубенцы на тропе',()=>{
   let d=[0,1,2].filter(j=>!(story.bells>>j&1)).map(j=>diff(248+480*j,player.x)).sort((a,b)=>abs(a)-abs(b))[0]
   panel.close();target={x:player.x+d,y:255};dancing=null;start()
