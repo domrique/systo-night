@@ -1,10 +1,10 @@
 const places=[
  ['Третий глаз','Psytrance','psytrance'],
- ['Лисья поляна','Мира','Пока все танцевали, я заварила иван-чай. Слышишь, как бас отдаётся в кружке? Подкинь что-нибудь в чайник.','Мяту','Лесную смородину','Пахнет целым лесом! Держи кружку.'],
+ ['Лисья поляна','Мира'],
  ['Лунная вода','Psychill','chillout'],
- ['Мшистый берег','Ян','В этом месте озеро возвращает каждый звук дважды. Давай проверим. Что крикнем с берега?','Ау-у-у!','С добрым утром!','Слышишь? Второй раз ответили ребята с той стороны!'],
+ ['Мшистый берег','Ян'],
  ['Солярис','Progressive','progressive'],
- ['Кедровый круг','Ася','Мы вяжем браслеты на память об этой ночи. Выбирай, какую нить вплести в свой.','Цвета костра','Цвета неба','Загадай желание, пока я завязываю узел.']
+ ['Кедровый круг','Ася']
 ]
 const pos=i=>floor(i/2)*480+(i%2?153:-112)
 const diff=(a,b)=>((a-b+2160)%1440+1440)%1440-720
@@ -40,21 +40,23 @@ panel.onclick=e=>{
  let r=panel.getBoundingClientRect()
  if(e.target===panel&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))panel.close()
 }
-panel.onclose=()=>{panel.classList.remove('camp');player.mode='idle';keys.clear()}
+panel.onclose=()=>{leaveStory();player.mode='idle';keys.clear()}
 function showMap(){
  openPanel('Вокруг озера','<p>Выбери точку, чтобы дойти до неё по берегу. Собери шесть искр и зажги фонарики над водой.</p>')
  places.forEach(([name,genre],i)=>{
   let d=round(diff(pos(i),player.x))
-  choice(`<div>${collected>>i&1?'✦':'◇'}　${name}<small>${i%2?'Лагерь':genre}</small></div><span>${abs(d)<8?'Здесь':(d<0?'← ':'→ ')+round(abs(d)/4)+' м'}</span>`,()=>{
+  choice(`<div>${collected>>i&1?'✦':'◇'}　${name}<small>${i%2?genre+' · '+['Чай на огне','Лесное эхо','Звёздная нить'][(i-1)/2]:genre}</small></div><span>${abs(d)<8?'Здесь':(d<0?'← ':'→ ')+round(abs(d)/4)+' м'}</span>`,()=>{
    panel.close();target={x:player.x+d,y:244};dancing=null;start()
   }).className='row'
  })
+ journal()
  if(collected===63)choice('Собрать искры заново',()=>{collected=0;refresh();try{localStorage.removeItem('systo-sparks')}catch{}panel.close()})
 }
 $('#map').onclick=$('#score').onclick=showMap
 $('#help').onclick=()=>{
  openPanel('Ночь у озера',`<p>Иди по берегу с помощью <b>WASD</b>, стрелок или джойстика. Можно просто коснуться тропы. На карте <b>M</b> выбери цель для прогулки.</p>
- <p>На сцене начни танец и нажимай <b>Е</b> или кнопку, когда ромб в центре шкалы. У костра присядь и заговори с кем-нибудь. За каждое место получишь искру.</p>
+ <p>На сцене начни танец и нажимай <b>Е</b> или кнопку, когда ромб в центре шкалы. В лагерях завари чай, сыграй с Яном и сплети созвездие. За каждое место получишь искру.</p>
+ <p>Ищи <b>!</b> на тропе. Знакомые и их просьбы записаны под картой. Подарки из лагерей пригодятся у Лёвы.</p>
  <p>Кнопка ▶ включает эфир Hirschmilch. Если связь пропадёт, заиграет местный синтезатор. Громкость меняется с расстоянием.</p>`)
  choice('Открыть карту',showMap)
 }
@@ -112,8 +114,8 @@ function sequence(){
 }
 function chime(){if(enabled)for(let i=0;i<4;i++)tone(ac.currentTime+.02+i*.1,440*1.5**i,440*1.5**i,.6,.09,'sine',master)}
 function display(){
- $('#track').textContent=places[station][0]
- $('#genre').textContent=places[station][1]+' · '+(enabled?(live?'Hirschmilch':'Синтезатор'):'Hirschmilch')
+ $('#track').textContent=story.jam?'Полевой микс':places[station][0]
+ $('#genre').textContent=story.jam?`Лёва · ${story.bpm||114} BPM`:places[station][1]+' · '+(enabled?(live?'Hirschmilch':'Синтезатор'):'Hirschmilch')
  btn.classList.toggle('playing',enabled)
  btn.title=enabled?'Пауза':'Включить музыку'
  $('#waves').setAttribute('d',enabled&&volume?'M16 9q3 3 0 6m3-9q6 6 0 12':'M16 9l6 6m0-6l-6 6')
@@ -122,8 +124,8 @@ function tune(){
  live=false;display()
  if(!enabled)return
  radio.pause()
- if(synthetic){radio.removeAttribute('src');radio.load()}
- if(!synthetic){
+ if(synthetic||story.jam){radio.removeAttribute('src');radio.load()}
+ else{
   radio.src='https://hirschmilch.de:7501/'+places[station][2]+'.mp3'
   radio.play().catch(()=>{})
  }
@@ -140,6 +142,7 @@ $('#sound').onclick=()=>{
  openPanel('Звук',`<label>Громкость <input aria-label="Громкость" type="range" min="0" max="100" value="${volume*100}"></label>`)
  $('input').oninput=e=>{volume=e.target.value/100;start();if(ac)master.gain.value=volume;display()}
  choice(enabled?'Выключить звук':'Включить звук',()=>{toggle();panel.close()})
+ if(story.jam)choice('Вернуться к сценам',()=>{story.jam=false;saveStory();tune();panel.close()})
  choice(synthetic?'Подключить Hirschmilch':'Только синтезатор',()=>{synthetic=!synthetic;if(enabled)tune();else{paused=false;start()}panel.close()})
 }
 function mix(){
@@ -149,29 +152,26 @@ function mix(){
  let dist=abs(diff(player.x,pos(i)))
  let sitting=player.mode==='sit'
  let campDist=min(...[1,3,5].map(i=>abs(diff(player.x,pos(i)))))
- fire.gain.setTargetAtTime(sitting?.78:.45*max(0,1-campDist/78),ac.currentTime,.17)
- bus.gain.setTargetAtTime(sitting?.08:.075+.88*max(0,1-dist/226)**1.45,ac.currentTime,.16)
+ fire.gain.setTargetAtTime(sitting?.35+heat*.005:.45*max(0,1-campDist/78),ac.currentTime,.17)
+ let direct=studio||dream||(story.jam&&!panel.open)
+ bus.gain.setTargetAtTime(direct ? 0 : sitting ? .08 : .075+.88*max(0,1-dist/226)**1.45,ac.currentTime,.16)
  local.gain.setTargetAtTime(live?0:1,ac.currentTime,.08)
  if(live){analyser.getByteFrequencyData(bins);energy=bins[2]/255}
  else energy=.5+.5*cos(tm*tempos[i/2]*tau/60)
 }
 function sit(i){
- let [name,npc,say,a,b,answer]=places[i]
  cam=player.x+diff(pos(i),player.x);player.x=cam-13;player.dir=1;player.y=246
  player.mode='sit'
- panel.classList.add('camp')
- openPanel(name,`<b>${npc} у костра</b><p>${say}</p>`)
- for(let text of [a,b])choice(text,()=>{
-  openPanel(name,`<b>${text}</b><p>${npc}: ${answer}</p>`)
-  choice('Вернуться на тропу',()=>{award(i);panel.close()})
- })
+ enterFire(i)
 }
 function rhythm(){
  let d=dancing,phase=(performance.now()/1000-d.t)*tempos[near/2]/120
  return phase
 }
 function act(){
- if(near<0||panel.open)return
+ if(panel.open)return
+ if(visitor>=0){start();meet(visitor);return}
+ if(near<0)return
  target=null;start()
  if(near%2){sit(near);return}
  if(!dancing){
@@ -187,8 +187,17 @@ function act(){
  }
 }
 action.onclick=act
+$('#camera').onclick=snapshot
 function promptAction(){
  near=places.findIndex((_,i)=>abs(diff(player.x,pos(i)))<(i%2?54:84))
+ visitor=trail.findIndex(p=>abs(diff(player.x,p.x))<27)
+ $('#camera').hidden=!story.camera||near<0||near%2!==0||!!dancing
+ if(visitor>=0&&!dancing){
+  action.hidden=false
+  let text=trail[visitor].title
+  if(action.textContent!==text)action.textContent=text
+  return
+ }
  action.hidden=near<0
  if(near<0)return
  let label=near%2?'Сесть у костра':dancing?'В такт · '+dancing.hits+' / 4':'Танцевать'
@@ -206,6 +215,7 @@ onkeydown=e=>{
  keys.add(e.code)
  if(e.repeat)return
  if(e.code==='KeyM')showMap()
+ if(e.code==='KeyP'&&!$('#camera').hidden)snapshot()
  if(['KeyE','Space','Enter'].includes(e.code))act()
  if(e.code==='Escape'){dancing=null;target=null}
  if(/Arrow|Key[WASD]/.test(e.code))start()
@@ -228,7 +238,11 @@ canvas.onpointermove=e=>{
 }
 function release(){drag=null;$('#stick i').style.transform=''}
 canvas.onpointerup=e=>{
- if(drag&&!drag.moved)target={x:cam+e.clientX*W/innerWidth-W/2,y:max(230,min(275,e.clientY*H/innerHeight-Y))}
+ if(drag&&!drag.moved){
+  let x=cam+e.clientX*W/innerWidth-W/2,y=e.clientY*H/innerHeight-Y
+  let who=trail.find(p=>abs(diff(x,p.x))<20&&abs(y-217)<33)
+  target=who?{x:player.x+diff(who.x,player.x),y:259}:{x,y:max(230,min(275,y))}
+ }
  release()
 }
 canvas.onpointercancel=release
@@ -263,6 +277,6 @@ function frame(t){
   $('#time').textContent=[floor(minutes/60),minutes%60].map(x=>String(x).padStart(2,'0')).join(':')
  }
  if(!panel.open)move(dt)
- mix();draw(player,collected===63);promptAction();requestAnimationFrame(frame)
+ updateStory(dt);mix();draw(player,collected===63);promptAction();requestAnimationFrame(frame)
 }
 onresize=resize;resize();display();refresh();requestAnimationFrame(frame)
