@@ -82,7 +82,7 @@ function snapshot(){
 }
 function openStudio(){
  studio={column:0,next:0,bpm:story.bpm||114}
- openPanel('Полевой микс','<p>Включай клетки, чтобы добавить удары. Линия бежит по кругу.</p><div class="grid"></div><label id="tempo">114 BPM</label><input aria-label="Темп" type="range" min="80" max="160" value="114">')
+ openPanel('Полевой микс','<p>Нажми на клетку, чтобы добавить звук. Нажми ещё раз, чтобы убрать. Жёлтая рамка показывает, что играет сейчас.</p><div class="grid"></div><small>◇ Эти звуки дают за игры у костров.</small><label id="tempo">114 BPM</label><input aria-label="Темп" type="range" min="80" max="160" value="114">')
  let grid=$('.grid')
  ;['Бочка','Хлопок','Хэт',...giftNames].forEach((name,row)=>{
   let locked=row>2&&!(story.gifts>>(row-3)&1)
@@ -153,18 +153,27 @@ function updateStory(dt){
  if(!brew)heat=max(18,heat-dt*1.7)
  flare=max(0,flare-dt*1.5)
  if(brew){
-  heat=max(5,heat-dt*7)
+  heat=max(18,heat-dt*6)
   if(heat>=43&&heat<=73)brew.good+=dt
   $('#heat i').style.left=heat+'%'
   $('#brew i').style.width=min(100,brew.good*20)+'%'
-  $('#temp').textContent=heat<43?'Остывает · добавь дров':heat>73?'Кипит! Сними с огня':'Томится · '+min(5,floor(brew.good))+' / 5 c'
+  let state=heat<43?'cold':heat>73?'hot':'ok'
+  if(state!==brew.state){
+   brew.state=state
+   $('#temp').textContent=state==='cold'?'Холодно. Нажми «Добавить дров»':state==='hot'?'Кипит! Нажми «Остудить»':'Жар в норме. Пока просто жди'
+   $('#warm').classList.toggle('suggest',state==='cold')
+   $('#cool').classList.toggle('suggest',state==='hot')
+  }
+  $('#seconds').textContent=`Чай заваривается · ${floor(brew.good)} из 5 с`
   if(brew.good>=5){brew=null;flavour()}
  }
  if(echo&&echo.listening&&tm>=echo.next){
   if(echo.index===echo.notes.length){
-   echo.listening=false;echo.index=0;$('#listen').textContent='Твой ход'
+    echo.listening=false;echo.index=0;$('#listen').textContent='Твой ход. Повтори по порядку'
+    for(let b of $('.pads').children)b.disabled=false
+    showNotes()
   }else{
-   ring(echo.notes[echo.index++]);echo.next=tm+.62
+   ring(echo.notes[echo.index++]);showNotes();echo.next=tm+.74
   }
  }
 }
@@ -175,7 +184,7 @@ function enterFire(i){
  let j=(i-1)/2
  let line=[
   'Из-за баса не слышно, когда свистит чайник. Я уже спалила один. Подежуришь у огня?',
-  'Тише… Слышишь эти четыре ноты? Я играю, а озеро подыгрывает. Побудешь моим эхом?',
+  'Я играю, а озеро подыгрывает. Побудешь моим эхом? Начнём с трёх нот.',
   'Смотри, у меня на пяльцах кусочек неба. Помоги соединить звёзды одной нитью, и я сделаю тебе браслет.'
  ][j]
  openPanel(places[i][1]+' · '+places[i][0],`<p>${story.gifts>>j&1?['С твоего чая теперь начинается каждая смена. Ещё по кружке?','Вернулся! В этот раз сыграю что-нибудь другое.','Твой узор уже носят на танцполе. Попробуем ещё один?'][j]:line}</p>`)
@@ -208,10 +217,10 @@ function finishFire(text){
  choice('Вернуться на тропу',()=>panel.close())
 }
 function tea(){
- openPanel('Дежурство у огня','<p>Держи жар в зелёной зоне 5 секунд в сумме.</p><div id="heat"><i></i></div><small id="temp"></small><div id="brew"><i></i></div>')
+ openPanel('Чай на костре','<p>Белая черта показывает жар. Держи её в зелёной зоне 5 секунд. Время складывается.</p><div id="heat"><i></i></div><b id="temp"></b><small id="seconds"></small><div id="brew"><i></i></div>')
  heat=24;brew={good:0}
- choice('+ Полено',()=>{heat=min(100,heat+23);flare=1;soundNote(0)})
- choice('Снять с огня',()=>{heat=max(5,heat-20);soundNote(2)})
+ choice('Добавить дров',()=>{heat=min(100,heat+28);flare=1;soundNote(0)}).id='warm'
+ choice('Остудить',()=>{heat=max(18,heat-25);soundNote(2)}).id='cool'
 }
 function flavour(){
  openPanel('Чай готов','<p>Мира протягивает три мешочка. Чем будет пахнуть эта ночь?</p>')
@@ -221,19 +230,27 @@ function flavour(){
  }))
 }
 function echoGame(){
- echo={notes:[],index:0}
- openPanel('Эхо озера','<p>Повтори мелодию по цветам или на слух. Три раунда.</p><b id="listen"></b><div class="pads"></div>')
+ echo={notes:[],index:0,help:false}
+ openPanel('Эхо озера','<p>Запомни, какие клавиши загорятся. Затем нажми их в том же порядке.</p><b id="listen"></b><div id="notes"></div><div class="pads"></div>')
  for(let i=0;i<4;i++){
-  let b=choice(['Ре','Фа♯','Ля','До♯'][i],()=>answerNote(i));b.style.setProperty('--note',[mint,gold,rose,'#a89aff'][i]);$('.pads').append(b)
+  let b=choice(`${i+1}<small>${['Ре','Фа♯','Ля','До♯'][i]}</small>`,()=>answerNote(i));b.style.setProperty('--note',[mint,gold,rose,'#a89aff'][i]);$('.pads').append(b)
  }
- choice('Послушать ещё',()=>replayEcho())
+ choice('Повторить',()=>replayEcho())
+ choice('Подсказка',()=>{echo.help=true;showNotes()})
  for(let i=0;i<3;i++)newNote()
- replayEcho()
+ replayEcho('Смотри на клавиши')
+}
+function showNotes(){
+ $('#notes').innerHTML=echo.notes.map((n,i)=>{
+  let shown=i<echo.index||echo.help||(!echo.listening&&echo.notes.length===3)
+  let color=[mint,gold,rose,'#a89aff'][n]
+  return `<span style="color:${shown?color:'#8887a4'}">${!echo.listening&&i<echo.index?'✓':shown?n+1:'·'}</span>`
+ }).join('')
 }
 function underwater(){
  start();dancing=null;fireId=-1;panel.className='camp underwater'
  dream={index:0,next:0,pulse:1,theme:0,notes:[]}
- openPanel('Под водой · 124 BPM','<div class="pads"></div>')
+ openPanel('Под водой · 124 BPM','<small>Нажми на имя, чтобы изменить мелодию и свет.</small><div class="pads"></div>')
  for(let j=0;j<4;j++){
   let b=choice(['Мира','Ян','Ася','Ты'][j],()=>{
    dream.theme=j;dream.pulse=1;dream.notes.push({j,t:tm})
@@ -247,9 +264,11 @@ function newNote(){
  if(echo.notes.at(-1)===n)n=(n+1)%4
  echo.notes.push(n)
 }
-function replayEcho(title='Слушай'){
+function replayEcho(title='Играет Ян'){
  echo.index=0;echo.next=tm+.7;echo.listening=true
+ for(let b of $('.pads').children)b.disabled=true
  $('#listen').textContent=title+' · '+(echo.notes.length-2)+' / 3'
+ showNotes()
 }
 function ring(i){
  soundNote(i);flare=.7
@@ -259,11 +278,11 @@ function ring(i){
 function answerNote(i){
  if(echo.listening)return
  ring(i)
- if(i!==echo.notes[echo.index]){say('Ещё разок');replayEcho('Послушай снова');return}
- $('#listen').textContent='♪ '.repeat(++echo.index)
+ if(i!==echo.notes[echo.index]){say('Ещё разок');replayEcho('Не та нота. Ещё раз');return}
+ echo.index++;showNotes()
  if(echo.index===echo.notes.length){
   if(echo.index===5){echo=null;finishFire('Ян отдаёт тебе карманную калимбу. С другого берега доносится ещё одно, совсем тихое «динь».')}
-  else {newNote();say('Звучит!');replayEcho('Слушай')}
+  else {newNote();say('Звучит!');replayEcho('Верно! Играет Ян')}
  }
 }
 const knots=[[16,78],[50,8],[84,78],[16,30],[84,30],[50,92]]
@@ -271,14 +290,21 @@ const patterns=['0112233440','01122334400552','0112233440055220']
 function loom(){
  let edges=patterns[story.weaves||0].match(/../g)
  weave={edges,path:[]}
- openPanel('Звёздная нить','<p>Нажимай на звёзды. Пройди по каждой линии один раз.</p><div id="loom"></div><small id="hint"></small>')
+ openPanel('Звёздная нить','<p>Соедини звёзды по серым линиям. Каждую линию можно пройти только один раз.</p><div id="loom"></div><small id="hint"></small>')
  choice('Шаг назад',()=>{weave.path.pop();thread()})
- choice('Подсказка',()=>{$('#hint').textContent='Начни снизу слева. Оставь нижние линии напоследок.'})
+ choice('Подсказка',()=>thread(true))
  thread()
 }
-function thread(){
+function thread(help=false){
  let {edges,path}=weave,last=path.at(-1),used=path.slice(1).map((k,i)=>''+path[i]+k)
  let done=e=>used.includes(e)||used.includes(e[1]+e[0])
+ let remaining=edges.filter(e=>!done(e))
+ function canFinish(from,lines){
+  if(!lines.length)return true
+  return lines.some(e=>e.includes(from)&&canFinish(+e.replace(from,''),lines.filter(v=>v!==e)))
+ }
+ let options=last===undefined?[0]:remaining.filter(e=>e.includes(last)).map(e=>+e.replace(last,''))
+ let tip=options.find(k=>canFinish(k,last===undefined?remaining:remaining.filter(e=>!(e.includes(last)&&e.includes(k)))))
  let svg=edges.map(e=>{
   let [x,y]=knots[e[0]],[u,v]=knots[e[1]]
   return `<line x1="${x}%" y1="${y}%" x2="${u}%" y2="${v}%" stroke="${done(e)?gold:'#777599'}" stroke-width="${done(e)?3:2}"/>`
@@ -297,7 +323,10 @@ function thread(){
    }else thread()
   })
   b.style.cssText=`left:${x}%;top:${y}%;color:${i===last?ink:gold};background:${i===last?gold:ink}`
+  b.setAttribute('aria-label','Звезда '+(i+1))
+  if((help||!path.length)&&i===tip)b.classList.add('nextStar')
+  else if(options.includes(i)&&path.length)b.classList.add('possible')
   $('#loom').append(b)
  })
- $('#hint').textContent=`Нить · ${used.length} / ${edges.length}`
+ $('#hint').textContent=`${used.length}/${edges.length} · `+(tip===undefined?'Тупик. Нажми «Шаг назад»':!path.length?'Начни с зелёной звезды':help?'Нажми на зелёную звезду':'Выбери звезду в белой рамке')
 }

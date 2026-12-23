@@ -184,3 +184,53 @@ dialog.lake::backdrop{background:none}
  #action,#route{bottom:calc(var(--bottom) + 97px);min-height:40px}
  #score,#follow{bottom:calc(var(--bottom) + 58px);height:33px}
 }
+#dance{position:fixed;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));width:min(344px,94vw);padding:14px 16px 16px;background:#100e28f7;border:1px solid #8882bb85;border-radius:20px;box-shadow:0 6px 24px #08061e88;text-align:center}
+.danceTitle{font:15px U;color:#ffdd89}
+#danceTip{font-size:14px;margin:8px 0 12px;color:#f5f1ff}
+#dance #pulse{width:100%;height:55px;border-radius:13px;color:#ddd7ed;font:19px U;background:#312c50;touch-action:none}
+#dance #pulse.ready{background:var(--mint);color:#121129;box-shadow:0 0 20px #71ffcc4d}
+#pulse kbd{margin:0;color:white}
+#leaveDance{position:absolute;right:4px;top:2px;width:38px;height:38px;font-size:22px;box-shadow:none;border:none;background:none}
+body:has(#dance:not([hidden])) :is(#stick,#score,#keys,#follow,#player,#camera){visibility:hidden}
+.camp #hint,.camp #temp,.camp #listen,#drumHint{display:block;line-height:1.35;font-size:14px}
+.camp #hint{color:var(--mint)}
+.camp #loom button.nextStar{background:var(--mint)!important;color:#16122d!important;box-shadow:0 0 18px #6cffd58c;border-color:white}
+.camp #loom button.possible{border:2px solid white}
+.camp :is(#warm,#cool):not(.suggest){background:#231e38;color:#e9e4fa}
+.camp button.suggest{background:var(--mint)!important;color:#10142b!important}
+#seconds{margin-top:9px;color:#ffdc93}
+#heat{margin:14px 3px}
+#notes{display:flex;gap:8px;margin:8px 0 4px}
+#notes span{min-width:29px;padding:3px;text-align:center;background:#27233d;border-radius:6px}
+#notes+.pads{margin:8px 0}
+.camp #notes+.pads button{padding:8px;font-size:17px}
+#notes+.pads small{color:inherit}
+#notes+.pads button:disabled{opacity:1}
+#notes+.pads button:active:not(:disabled){background:var(--note);color:#10142b}
+.camp:has(#drumHint) .pads{margin:7px 0}
+.camp:has(#drumHint) .pads button{padding:10px 0}
+.camp:has(#drumHint) #beats{margin:9px 0}
+.camp:has(#drumHint) article>button:first-of-type,.camp:has(#loom) article>button:first-of-type,.camp:has(#listen) article>button:first-of-type{color:white;background:#211d35}
+#beats i.current{box-shadow:0 0 9px #ffd673;outline:2px solid white;background:#ffe385}
+@media(pointer:coarse){#pulse kbd,.venue .pads small{display:none}}
+@media(max-height:560px) and (min-aspect-ratio:6/5){
+ #dance{left:auto;right:12px;transform:none;width:min(320px,43vw);padding:12px}
+ #danceTip{font-size:13px}
+ #dance #pulse{height:46px}
+ .camp:has(#drumHint) p,.camp:has(#loom) p,.camp:has(#listen) p{line-height:1.25;font-size:13px}
+ .camp:has(#drumHint) article>button{font-size:13px;margin-right:4px;padding:8px}
+}
+@media(max-height:740px) and (max-aspect-ratio:6/5){
+ dialog.camp:has(:is(#loom,#drumHint,#listen,#heat)){max-height:56dvh}
+ .camp:has(:is(#loom,#drumHint,#listen,#heat)) p{line-height:1.3}
+}
+@media(max-width:360px){#danceTip{font-size:13px}}
+dialog:not(.lake) h2{margin-right:36px;min-height:26px}
+@media(pointer:coarse),(max-width:700px){
+ #score{padding:0 9px;font-size:13px}
+ body:has(#follow:not([hidden])) #score{bottom:calc(var(--bottom) + 108px);right:var(--edge)}
+ body:has(#follow:not([hidden])) #action{bottom:calc(var(--bottom) + 155px)}
+}
+@media(max-height:550px){
+ body:has(#follow:not([hidden])) #action{bottom:6px}
+}

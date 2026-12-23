@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#0a0925">
 <title>SYSTO — Ночь у озера</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0925'/%3E%3Cpath fill='%237fffd6' d='M16 2L5 18h5L3 28h26l-7-10h5Z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="night.css?v=5">
+<link rel="stylesheet" href="night.css?v=6">
 <body>
 <canvas id="world" aria-label="Фестиваль у озера"></canvas>
 <header>
@@ -22,12 +22,18 @@
 <div id="route" hidden></div>
 <button id="follow" hidden>Вернуть музыку сцен</button>
 <button id="action" hidden></button>
+<section id="dance" hidden>
+ <button id="leaveDance" aria-label="Закончить танец">×</button>
+ <div class="danceTitle">Танец · <span id="hits">0 из 4</span></div>
+ <div id="danceTip" role="status"></div>
+ <button id="pulse"><span>Жди…</span><kbd>E</kbd></button>
+</section>
 <button id="camera" hidden aria-label="Сделать снимок"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></svg></button>
 <button id="player"><span id="play"></span><span><b id="track"></b><small id="genre"></small></span><span id="eq"></span></button>
 <div id="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Идти <kbd>E</kbd> Действие</div>
-<button id="score" title="Искры фестиваля"><span class="gem">✦</span><span id="count"></span></button>
+<button id="score" title="Где получить искры"><span class="gem">✦</span><span>Искры <span id="count"></span></span></button>
 <div id="stick"><i></i></div>
 <div id="notice" hidden></div>
 <dialog id="panel"><button id="close" aria-label="Закрыть">×</button><article></article></dialog>
-<script src="art.js?v=5"></script><script src="stories.js?v=5"></script><script src="festival.js?v=5"></script><script src="lake.js?v=5"></script><script src="game.js?v=5"></script>
+<script src="art.js?v=6"></script><script src="stories.js?v=6"></script><script src="festival.js?v=6"></script><script src="lake.js?v=6"></script><script src="game.js?v=6"></script>
 </body></html>

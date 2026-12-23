@@ -33,6 +33,7 @@ function award(i){
  chime()
 }
 function openPanel(title,html){
+ dancing=null
  keys.clear();release();target=null
  article.innerHTML=`<h2>${title}</h2>${html}`
  if(!panel.open)panel.showModal()
@@ -50,13 +51,14 @@ panel.onclose=()=>{leaveStory();player.mode='idle';keys.clear()}
 function showMap(){
  panel.className='atlas'
  openPanel('Карта фестиваля',`<div class="wallet"><b>◉ ${story.coins} жет.</b> · Угощения: ${story.bag.reduce((a,b)=>a+b,0)} · ✦ ${count()}/6</div>
- <div id="chart"></div><p>Выбери место на карте или в списке. Герой дойдёт сам.</p><div class="mapList"></div>`)
+ <div id="chart"></div><p>Нажми на место, чтобы дойти до него. ${collected===63?'Все шесть искр собраны!':'Собери 6 искр за танцы на трёх сценах и игры у трёх костров.'}</p><div class="mapList"></div>`)
  if(!stops.length)buildSigns()
  chart()
  for(let p of stops){
   let d=diff(p.x,player.x),here=abs(d)<p.r
   let desc=p.detail||p.info(),earned=p.spark!==undefined&&(collected>>p.spark&1)
-  let b=choice(`<div>${p.name}${earned?' ✦':''}<small>${desc}</small></div><span>${here?'Вы здесь':(d<0?'← ':'→ ')+Math.ceil(abs(d)/4)+' м'}</span>`,()=>walkTo(p))
+  let icon=p.spark===undefined?'':earned?' ✓':' ✦'
+  let b=choice(`<div>${p.name}${icon}<small>${desc}</small></div><span>${here?'Вы здесь':(d<0?'← ':'→ ')+Math.ceil(abs(d)/4)+' м'}</span>`,()=>walkTo(p))
   b.className=`row ${p.kind}${here?' here':''}`
   $('.mapList').append(b)
  }
@@ -66,7 +68,8 @@ function showMap(){
 $('#map').onclick=$('#score').onclick=showMap
 $('#help').onclick=()=>{
  openPanel('Ночь у озера',`<p>Иди по берегу с помощью <b>WASD</b>, стрелок или джойстика. Можно просто коснуться тропы. На карте <b>M</b> выбери цель для прогулки.</p>
- <p>На сцене начни танец и нажимай <b>Е</b> или кнопку, когда ромб в центре шкалы. В лагерях завари чай, сыграй с Яном и сплети созвездие. За каждое место получишь искру.</p>
+ <p>На сцене выбери «Танцевать». Нажми на кнопку <b>«Жми!»</b> или клавишу E четыре раза, по разу на каждый сигнал. Промахи не сбрасывают счёт.</p>
+ <p>В лагерях завари чай у Миры, повтори мелодию Яна и сплети браслет с Асей. За три танца и три игры у костров получишь шесть искр. Тогда над озером взлетят фонарики.</p>
  <p>Нажми на подпись над персонажем, чтобы подойти к нему. Встречи отмечены на карте жёлтым. Подарки из лагерей пригодятся у Лёвы.</p>
  <p>В маркете есть еда и головные уборы. Жетоны дают за танцы, игры у костров и барабанный круг. Вкладка <b>Радиостанции (R)</b> позволяет взять любимый эфир с собой.</p>
  <p>Кнопка ▶ включает эфир Hirschmilch. Если связь пропадёт, заиграет местный синтезатор. Громкость меняется с расстоянием.</p>`)
@@ -209,10 +212,47 @@ function sit(i){
  player.mode='sit'
  enterFire(i)
 }
-function rhythm(){
- let d=dancing,phase=(performance.now()/1000-d.t)*tempos[near/2]/120
- return phase
+const danceCard=$('#dance'),pulse=$('#pulse'),danceTip=$('#danceTip')
+function updateDance(){
+ let d=dancing
+ danceCard.hidden=!d
+ if(!d)return
+ let phase=(performance.now()-d.next)/d.period
+ // Keep the first cue lit until the player learns the control.
+ let ready=phase>=0&&(!d.hits||phase%1<.47)
+ if(ready!==d.ready){
+  d.ready=ready
+  pulse.classList.toggle('ready',ready)
+  $('#pulse span').textContent=ready?'Жми!':'Жди…'
+  if(ready){
+   danceTip.textContent=d.hits?'Один раз на каждый сигнал':'Нажми на светящуюся кнопку'
+   if(enabled)tone(ac.currentTime+.01,490,660,.16,.075,'sine',master)
+  }
+ }
 }
+function danceStep(){
+ let d=dancing
+ if(!d||panel.open)return
+ if(!d.ready){
+  danceTip.textContent='Рано. Дождись «Жми!»'
+  return
+ }
+ d.hits++
+ $('#hits').textContent=d.hits+' из 4'
+ if(d.hits===4){
+  let fresh=!(collected>>near&1)
+  dancing=null;danceCard.hidden=true;award(near)
+  if(collected!==63)message('Танец удался! '+(fresh?'✦ +1 искра · ':'')+'+2 жетона'+(fresh&&count()===1?' · Открой карту и выбери костёр.':''),4200)
+  return
+ }
+ soundNote(d.hits)
+ d.next=performance.now()+d.period*.6
+ updateDance()
+ danceTip.textContent=d.hits===3?'Получилось! Ещё один раз':'В такт! Жди следующий сигнал'
+}
+$('#leaveDance').onclick=()=>{dancing=null;updateDance()}
+pulse.onpointerdown=e=>{if(e.button===0)danceStep()}
+pulse.onclick=e=>{if(!e.detail)danceStep()}
 function act(){
  if(panel.open||target?.place)return
  if(venue>=0){start();openVenue(venue);return}
@@ -220,17 +260,11 @@ function act(){
  if(near<0)return
  target=null;start()
  if(near%2){sit(near);return}
- if(!dancing){
-  dancing={t:performance.now()/1000,hits:0,last:-1}
-  message('Нажимай в центре шкалы · 4 попадания',2700)
- }else{
-  let p=rhythm(),beat=round(p)
-  if(beat===dancing.last)return
-  if(abs(p-beat)<.19&&beat>0){
-   dancing.last=beat
-   if(++dancing.hits>=4){award(near);dancing=null}
-  }else message('Лови ромб в центре',650)
- }
+ if(dancing){danceStep();return}
+ dancing={next:performance.now()+850,hits:0,period:180000/tempos[near/2]}
+ $('#hits').textContent='0 из 4'
+ danceTip.textContent='Нажми, когда появится «Жми!»'
+ action.hidden=true;updateDance()
 }
 action.onclick=act
 $('#camera').onclick=snapshot
@@ -239,6 +273,8 @@ function promptAction(){
  visitor=trail.findIndex(p=>abs(diff(player.x,p.x))<27)
  venue=sites.findIndex(p=>abs(diff(player.x,p.x))<34)
  $('#camera').hidden=!story.camera||near<0||near%2!==0||!!dancing
+ updateDance()
+ if(dancing){action.hidden=true;return}
  if(venue>=0){
   action.hidden=false
   if(action.textContent!==sites[venue].label)action.textContent=sites[venue].label
@@ -252,14 +288,8 @@ function promptAction(){
  }
  action.hidden=near<0
  if(near<0)return
- let label=near%2?'Сесть у костра':dancing?'В такт · '+dancing.hits+' / 4':'Танцевать'
+ let label=near%2?'Сесть у костра':'Танцевать'
  if(action.textContent!==label)action.textContent=label
- if(dancing){
-  let p=rhythm(),x=round(W/2),y=round(player.y+Y-63)
-  box(x-53,y-6,107,13,ink);box(x-19,y-5,39,11,'#308474')
-  let u=round(x+(p-round(p))*100)
-  for(let j=-4;j<=4;j++)box(u-4+abs(j),y+j,9-abs(j)*2,gold)
- }
 }
 onkeydown=e=>{
  if(boat&&/^(Arrow(Left|Right|Up|Down)|Key[WASD])$/.test(e.code)){
@@ -282,6 +312,7 @@ onkeydown=e=>{
 onkeyup=e=>keys.delete(e.code)
 onblur=()=>{keys.clear();release();if(boat)boat.held=0}
 canvas.onpointerdown=e=>{
+ if(dancing)return
  start();canvas.setPointerCapture(e.pointerId)
  let rect=$('#stick').getBoundingClientRect(),stick=rect.width&&e.clientX<rect.right+25&&e.clientY>rect.top-30
  drag={x:stick?rect.x+rect.width/2:e.clientX,y:stick?rect.y+rect.height/2:e.clientY,u:0,v:0,stick}

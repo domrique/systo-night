@@ -48,7 +48,7 @@ function leaveVenue(){
  inside=-1;drums=boat=treat=null;logs=[]
 }
 function market(note=''){
- openPanel('Ночной маркет',`<b>◉ ${story.coins} · жетоны</b><small>${note||'Танцуй или играй в круге, чтобы заработать ещё.'}</small><div class="shop"></div>`)
+ openPanel('Ночной маркет',`<b>◉ ${story.coins} · жетоны</b><small>${note||'Нажми на товар, чтобы купить. Едой можно угостить друзей у костра.'}</small><div class="shop"></div>`)
  function buy(i){
   let food=i<3,n=i-2,owned=!food&&story.hats>>n&1,cost=[1,2,2,3,4,6][i]
   let name=food?snacks[i]:caps[n]
@@ -108,28 +108,33 @@ function drumSound(i,g=1){
 }
 function drumCircle(){
  drums={bpm:108,step:0,next:tm,loop:Array(16).fill(0),flash:[0,0,0,0],record:false,types:0,hits:0,last:-1}
- openPanel('Барабанный круг',`<small id="drumHint">Сыграй 8 ударов в пульс на разных инструментах · +3 жетона</small>
- <div id="beats">${'<i></i>'.repeat(16)}</div><div class="pads"></div>`)
+ openPanel('Барабанный круг',`<p>Чередуй «Бас» и «Джембе». Нажимай по разу, когда загорается новая клетка.</p>
+ <b id="drumHint">Удары: 0 / 8 · Инструменты: 0 / 2</b>
+ <div id="beats">${'<i></i>'.repeat(16)}</div><div class="pads"></div><small id="recordHint">Запись по желанию. Круг повторит твои удары.</small>`)
  ;['Бас','Джембе','Слэп','Шейкер'].forEach((name,i)=>{
   let b=choice(`${name}<small>${'ASDF'[i]}</small>`,e=>{if(!e.detail)hitDrum(i)})
   b.onpointerdown=()=>hitDrum(i)
   b.style.setProperty('--note',[gold,mint,rose,'#bf9bff'][i]);$('.pads').append(b)
  })
- let record=choice('Записать петлю',()=>{drums.record=!drums.record;record.textContent=drums.record?'■ Завершить запись':'Записать петлю'})
- choice('Стереть',()=>{drums.loop.fill(0)})
+ let record=choice('Запись',()=>{
+  drums.record=!drums.record;record.textContent=drums.record?'■ Стоп':'Запись'
+  $('#recordHint').textContent=drums.record?'Идёт запись. Играй и нажми «Стоп».':drums.loop.some(Boolean)?'Партия звучит по кругу. «Стереть» уберёт её.':'Запись пустая. Включи запись и ударь по барабану.'
+ })
+ choice('Стереть',()=>{drums.loop.fill(0);$('#recordHint').textContent=drums.record?'Очищено. Запись продолжается.':'Партия стёрта. Можно записать новую.'})
  let tempo=choice('108 BPM',()=>{drums.bpm=drums.bpm===132?84:drums.bpm+24;tempo.textContent=drums.bpm+' BPM';drums.next=tm})
 }
 function hitDrum(i){
  if(!drums)return
- let d=drums,interval=30/d.bpm,k=d.step-round((d.next-tm)/interval),slot=(k%16+16)%16
+ // Score the exact cell that the player sees, including during slow frames.
+ let d=drums,k=max(0,d.step-1),slot=k%16
  drumSound(i);d.flash[i]=1
  if(d.record)d.loop[slot]|=1<<i
- if(d.last===k)return
+ if(d.last===k){$('#drumHint').textContent='Уже сыграно. Жди следующую клетку';return}
  d.last=k;d.hits++;d.types|=1<<i
  if(d.hits>=8&&totalBits(d.types)>=2){
   d.hits=0;d.types=0;story.coins+=3;saveStory()
   $('#drumHint').textContent=`+3 жетона! В кошельке ◉ ${story.coins} · ещё круг?`
- }else $('#drumHint').textContent=`Удары: ${min(8,d.hits)} / 8 · Инструменты: ${min(2,totalBits(d.types))} / 2`
+ }else $('#drumHint').textContent=d.hits>=8?'Теперь нажми другой инструмент':`Удары: ${min(8,d.hits)} / 8 · Инструменты: ${min(2,totalBits(d.types))} / 2`
 }
 function updateVenue(dt){
  if(boat)navigateLake(dt)
